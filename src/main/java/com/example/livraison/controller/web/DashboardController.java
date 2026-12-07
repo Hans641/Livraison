@@ -1,5 +1,6 @@
 package com.example.livraison.controller.web;
 
+import com.example.livraison.security.AccessPolicy;
 import com.example.livraison.service.CommandeService;
 import com.example.livraison.service.StatistiquesService;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ public class DashboardController {
 
     @GetMapping({"/", "/dashboard"})
     public String dashboard(Model model) {
+        if (!AccessPolicy.canReadFinancials()) return "dashboard-limited";
         model.addAttribute("commandesRecentes", commandeService.lister(null, null, PageRequest.of(0, 5)).getContent());
         model.addAttribute("enRetard", commandeService.listerEnRetard());
         model.addAttribute("stats", statistiquesService.calculer(null, null, null, null));

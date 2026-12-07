@@ -11,29 +11,13 @@ Projet Spring Boot (Projet 5 du devoir "Projets – Framework Java").
 config / controller (rest + web) / dto (request + response) / entity /
 repository / service (+ impl) / exception / mapper / security / util
 
-## Lancer le projet dans VSCode
-1. Installer l'extension "Extension Pack for Java" + "Spring Boot Extension Pack".
-2. Creer la base de donnees MySQL :
-   ```sql
-   CREATE DATABASE livraison_db;
-   ```
-   (ou laisser `createDatabaseIfNotExist=true` dans application.properties creer la base automatiquement)
-3. Verifier `src/main/resources/application.properties` (identifiants MySQL : root / mot de passe vide par defaut).
-4. Ouvrir le dossier dans VSCode, laisser Maven telecharger les dependances (necessite un acces internet a Maven Central).
-5. Lancer avec :
-   ```
-   ./mvnw spring-boot:run
-   ```
-   ou via le bouton "Run" au-dessus de `LivraisonApplication.main()`.
-6. L'application demarre sur http://localhost:8083
+## Lancement local
 
-## Comptes de demonstration (crees automatiquement au premier lancement)
-| Utilisateur | Mot de passe   | Role     |
-|-------------|----------------|----------|
-| admin       | admin123       | ADMIN    |
-| manager     | manager123     | MANAGER  |
-| operator    | operator123    | OPERATOR |
-| user        | user123        | USER     |
+Configurer Java 21, puis fournir `LIVRAISON_DB_URL`, `LIVRAISON_DB_USERNAME` et `LIVRAISON_DB_PASSWORD` dans l’environnement du processus Maven ou Java. Voir `.env.example` pour les noms attendus. Utiliser une base MySQL dédiée au développement et exécuter `./mvnw spring-boot:run`.
+
+L’application écoute sur le port 8083 par défaut. Dans `frontend/`, `npm ci` puis `npm start` démarre Angular sur 4200. Le proxy relaie `/api` et conserve une origine commune pour le navigateur.
+
+Les comptes sont administrés dans la base utilisateur et utilisent des hashs BCrypt. Aucun compte n’est créé automatiquement au démarrage. Pour un déploiement HTTPS, activer le profil `production` en plus du profil d’interface voulu. Le profil `demo-data` est réservé aux données métier de démonstration hors production.
 
 ## Interface Thymeleaf
 - http://localhost:8083/login — connexion
@@ -43,7 +27,7 @@ repository / service (+ impl) / exception / mapper / security / util
 - /incidents — suivi et resolution des incidents
 - /statistiques — statistiques filtrables (ADMIN/MANAGER)
 
-## API REST (authentification HTTP Basic avec les memes comptes)
+## API REST (session Spring Security et CSRF)
 - POST/GET /api/orders, GET /api/orders/{id}, PUT /api/orders/{id}
 - POST /api/orders/{id}/assign (assign|body {"livreurId": n} optionnel -> attribution automatique si absent)
 - POST /api/orders/{id}/pickup, /start, /deliver, /cancel, /fail, /return

@@ -86,7 +86,7 @@
                         th:data-poids="${#numbers.formatDecimal(c.poids, 1, 'WHITESPACE', 1, 'COMMA')} + ' kg'"
                         th:data-volume="${#numbers.formatDecimal(c.volume, 1, 'WHITESPACE', 2, 'COMMA')} + ' m³'"
                         th:data-distance="${#numbers.formatDecimal(c.distance, 1, 'WHITESPACE', 1, 'COMMA')} + ' km'"
-                        th:data-prix="${#numbers.formatDecimal(c.prix, 0, 'WHITESPACE', 0, 'POINT')} + ' Ar'"
+                        th:data-prix="${c.prix == null ? null : #numbers.formatDecimal(c.prix, 0, 'WHITESPACE', 0, 'POINT') + ' Ar'}"
                         th:data-date="${#temporals.format(c.datePrevue, 'dd/MM/yyyy à HH:mm')}">
 
                         <td class="c-main">
@@ -101,8 +101,8 @@
                             <span th:replace="~{fragments :: badgeStatut(${c.statut})}"></span>
                             <th:block th:if="${c.enRetard}"><span th:replace="~{fragments :: badgeRetard}"></span></th:block>
                         </td>
-                        <td class="c-meta num" data-label="Prix" th:data-sort-value="${c.prix}">
-                            <span class="nowrap"><span class="fw-bold" th:text="${#numbers.formatDecimal(c.prix, 0, 'WHITESPACE', 0, 'POINT')}">0</span> <span class="text-faint">Ar</span></span>
+                        <td class="c-meta num" data-label="Prix" th:data-sort-value="${c.prix}"><span th:if="${c.prix == null}">—</span>
+                            <span th:if="${c.prix != null}" class="nowrap"><span class="fw-bold" th:text="${#numbers.formatDecimal(c.prix, 0, 'WHITESPACE', 0, 'POINT')}">0</span> <span class="text-faint">Ar</span></span>
                         </td>
                         <td class="c-meta" data-label="Date prévue" th:data-sort-value="${#temporals.format(c.datePrevue, 'yyyyMMddHHmm')}">
                             <span class="cell-date">

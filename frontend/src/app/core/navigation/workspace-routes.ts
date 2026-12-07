@@ -1,0 +1,53 @@
+import type { Route, Routes } from '@angular/router';
+import type { Role } from '../models/api.models';
+import { allows, type Permission } from '../permissions/permissions';
+import { navigation, type NavigationId } from './navigation';
+
+function pending(section: NavigationId, suffix = '', title?: string, permission?: Permission): Route {
+  const item = navigation[section];
+  return {
+    path: item.path.slice(1) + suffix,
+    title: title ?? item.label,
+    data: { section, permission: permission ?? item.permission },
+    loadComponent: () => import('../../shared/components/pending-page').then(m => m.PendingPage),
+  };
+}
+
+export const workspaceRoutes: Routes = [
+  pending('overview'),
+  pending('orders', '/nouvelle', 'Nouvelle commande', 'orders.create'),
+  pending('orders', '/:id/modifier', 'Modifier la commande', 'orders.update'),
+  pending('orders', '/:id', 'Détail de la commande'),
+  pending('orders'),
+  pending('tracking'),
+  pending('clients'),
+  pending('deliverers', '/nouveau', 'Nouveau livreur'),
+  pending('deliverers', '/:id/modifier', 'Modifier le livreur'),
+  pending('deliverers'),
+  pending('incidents'),
+  pending('statistics'),
+];
+
+export function authorizedReturnUrl(candidate: string | null | undefined, role?: Role): string {
+  const fallback = navigation.overview.path;
+  if (!candidate || candidate.length > 2048 || /[\\\s\u0000-\u001f\u007f]/.test(candidate)) return fallback;
+  try {
+    decodeURI(candidate);
+  } catch {
+    return fallback;
+  }
+
+  const path = candidate.split(/[?#]/, 1)[0];
+  const parts = path?.slice(1).split('/');
+  if (!path?.startsWith('/') || !parts) return fallback;
+
+  const route = workspaceRoutes.find(entry => {
+    const segments = entry.path?.split('/');
+    return segments?.length === parts.length && segments.every((segment, index) => {
+      const part = parts[index];
+      return segment === ':id' ? part !== undefined && /^[1-9]\d{0,18}$/.test(part) : segment === part;
+    });
+  });
+  const permission = route?.data?.['permission'] as Permission | undefined;
+  return permission && allows(role, permission) ? candidate : fallback;
+}

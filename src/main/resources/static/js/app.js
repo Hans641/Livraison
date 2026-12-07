@@ -643,7 +643,7 @@
     if (f.requestSubmit) f.requestSubmit(); else f.submit();
   });
 
-  // Connexion : afficher le mot de passe / remplir un compte de démonstration
+  // Connexion : afficher le mot de passe
   doc.addEventListener('click', function (e) {
     var t = e.target.closest('[data-toggle-password]');
     if (t) {
@@ -653,12 +653,6 @@
       t.setAttribute('aria-label', show ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
       $('i', t).className = 'fa-solid ' + (show ? 'fa-eye-slash' : 'fa-eye');
       return;
-    }
-    var fill = e.target.closest('[data-fill-user]');
-    if (fill) {
-      $('#username').value = fill.dataset.fillUser;
-      $('#password').value = fill.dataset.fillPass;
-      $('#password').focus();
     }
   });
 

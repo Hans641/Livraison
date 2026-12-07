@@ -17,6 +17,10 @@ try {
   page.on('pageerror', error => errors.push(error.message));
 
   async function openCatalog(target) {
+    await target.unroute('**/api/auth/me');
+    await target.route('**/api/auth/me', route => route.fulfill({
+      status: 401, json: { code: 'SESSION_REQUIRED' },
+    }));
     await target.goto(new URL('/design-system', base).href);
     await target.getByRole('heading', { name: 'Design system', exact: true }).waitFor();
     await target.evaluate(() => document.fonts.ready);

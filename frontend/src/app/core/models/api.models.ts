@@ -1,4 +1,5 @@
-export type Role = 'ADMIN' | 'MANAGER' | 'OPERATOR' | 'USER';
+export const roleNames = ['ADMIN', 'MANAGER', 'OPERATOR', 'USER'] as const;
+export type Role = typeof roleNames[number];
 export type OrderStatus =
   | 'CREEE' | 'ASSIGNEE' | 'PRISE_EN_CHARGE' | 'EN_TRANSIT'
   | 'LIVREE' | 'ANNULEE' | 'ECHEC_LIVRAISON' | 'RETOURNEE';
@@ -100,8 +101,8 @@ export interface Statistics {
   distanceTotaleParcourue: number;
 }
 
-// Target session contract, to be agreed with Spring in step 5.
 export interface AuthenticatedUser {
+  id: number;
   username: string;
   role: Role;
 }

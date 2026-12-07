@@ -46,7 +46,7 @@ export class UserMenu {
   private readonly toasts = inject(ToastService);
   private readonly signingOut = signal(false);
   readonly compact = input(false);
-  protected readonly user = this.auth.user;
+  protected readonly user = this.auth.currentUser;
   protected readonly roles = roleLabels;
   protected readonly items = computed<readonly MenuItem[]>(() => [
     this.theme.theme() === 'light'

@@ -11,6 +11,8 @@ import java.util.Optional;
 
 public interface CommandeRepository extends JpaRepository<Commande, Long>, JpaSpecificationExecutor<Commande> {
 
+    boolean existsByClientId(Long clientId);
+
     Optional<Commande> findByNumero(String numero);
 
     List<Commande> findByStatutAndDatePrevueBefore(StatutCommande statut, LocalDateTime dateLimite);

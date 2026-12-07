@@ -2,23 +2,23 @@ import type { LucideIconData } from 'lucide-angular';
 import { CircleAlert, LayoutDashboard, Package, Route, Truck, Users } from '../../shared/components/ui/icons';
 import { ChartNoAxesColumnIncreasing } from 'lucide-angular';
 import type { Role } from '../models/api.models';
-import { managementRoles } from '../permissions/management';
+import { allows, type Permission } from '../permissions/permissions';
 
 interface NavigationItem {
   path: string;
   label: string;
   icon: LucideIconData;
-  roles?: readonly Role[];
+  permission: Permission;
 }
 
 export const navigation = {
-  overview: { path: '/dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard },
-  orders: { path: '/commandes', label: 'Commandes', icon: Package },
-  tracking: { path: '/suivi', label: 'Suivi des livraisons', icon: Route },
-  deliverers: { path: '/livreurs', label: 'Livreurs', icon: Truck, roles: managementRoles },
-  clients: { path: '/clients', label: 'Clients', icon: Users },
-  incidents: { path: '/incidents', label: 'Incidents', icon: CircleAlert },
-  statistics: { path: '/statistiques', label: 'Statistiques', icon: ChartNoAxesColumnIncreasing, roles: managementRoles },
+  overview: { path: '/dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard, permission: 'dashboard.view' },
+  orders: { path: '/commandes', label: 'Commandes', icon: Package, permission: 'orders.read' },
+  tracking: { path: '/suivi', label: 'Suivi des livraisons', icon: Route, permission: 'tracking.read' },
+  deliverers: { path: '/livreurs', label: 'Livreurs', icon: Truck, permission: 'deliverers.manage' },
+  clients: { path: '/clients', label: 'Clients', icon: Users, permission: 'clients.read' },
+  incidents: { path: '/incidents', label: 'Incidents', icon: CircleAlert, permission: 'incidents.read' },
+  statistics: { path: '/statistiques', label: 'Statistiques', icon: ChartNoAxesColumnIncreasing, permission: 'statistics.read' },
 } satisfies Record<string, NavigationItem>;
 
 export type NavigationId = keyof typeof navigation;
@@ -34,7 +34,7 @@ export function navigationForRole(role: Role | undefined) {
     label: group.label,
     items: group.items.flatMap(id => {
       const item: NavigationItem = navigation[id];
-      return !item.roles || item.roles.includes(role) ? [{ id, ...item }] : [];
+      return allows(role, item.permission) ? [{ id, ...item }] : [];
     }),
   })).filter(group => group.items.length > 0);
 }

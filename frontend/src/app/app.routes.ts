@@ -1,34 +1,8 @@
-import type { Route, Routes } from '@angular/router';
+import type { Routes } from '@angular/router';
 import { developmentRoutes } from './development.routes';
-import { sessionGuard } from './core/guards/session.guard';
-import type { Role } from './core/models/api.models';
-import { navigation, type NavigationId } from './core/navigation/navigation';
-import { managementRoles } from './core/permissions/management';
-
-function pending(section: NavigationId, suffix = '', title?: string, roles?: readonly Role[]): Route {
-  const item = navigation[section];
-  return {
-    path: item.path.slice(1) + suffix,
-    title: title ?? item.label,
-    data: { section, roles: roles ?? ('roles' in item ? item.roles : undefined) },
-    loadComponent: () => import('./shared/components/pending-page').then(m => m.PendingPage),
-  };
-}
-
-const workspaceRoutes: Routes = [
-  pending('overview'),
-  pending('orders', '/nouvelle', 'Nouvelle commande', managementRoles),
-  pending('orders', '/:id/modifier', 'Modifier la commande', managementRoles),
-  pending('orders', '/:id', 'Détail de la commande'),
-  pending('orders'),
-  pending('tracking'),
-  pending('clients'),
-  pending('deliverers', '/nouveau', 'Nouveau livreur'),
-  pending('deliverers', '/:id/modifier', 'Modifier le livreur'),
-  pending('deliverers'),
-  pending('incidents'),
-  pending('statistics'),
-];
+import { authGuard, guestGuard, permissionGuard } from './core/guards/session.guard';
+import { navigation } from './core/navigation/navigation';
+import { workspaceRoutes } from './core/navigation/workspace-routes';
 
 const authLayout = () => import('./layouts/auth-layout/auth-layout').then(m => m.AuthLayout);
 const errorPage = () => import('./features/errors/route-error-page').then(m => m.RouteErrorPage);
@@ -43,14 +17,15 @@ export const routes: Routes = [
       {
         path: 'connexion',
         title: 'Connexion',
+        canActivate: [guestGuard],
         loadComponent: () => import('./features/auth/connection-page').then(m => m.ConnectionPage),
       },
-      { path: 'acces-refuse', title: 'Accès refusé', loadComponent: errorPage },
+      { path: 'acces-refuse', title: 'Accès refusé', data: { denied: true }, loadComponent: errorPage },
     ],
   },
   {
     path: '',
-    canActivateChild: [sessionGuard],
+    canActivateChild: [authGuard, permissionGuard],
     loadComponent: () => import('./layouts/dashboard-layout/dashboard-layout').then(m => m.DashboardLayout),
     children: workspaceRoutes,
   },

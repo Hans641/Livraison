@@ -1,0 +1,229 @@
+package com.example.livraison;
+
+import com.example.livraison.config.DataInitializer;
+import com.example.livraison.entity.Client;
+import com.example.livraison.entity.Commande;
+import com.example.livraison.entity.Utilisateur;
+import com.example.livraison.entity.enums.PrioriteCommande;
+import com.example.livraison.entity.enums.Role;
+import com.example.livraison.entity.enums.StatutCommande;
+import com.example.livraison.repository.ClientRepository;
+import com.example.livraison.repository.CommandeRepository;
+import com.example.livraison.repository.UtilisateurRepository;
+import com.example.livraison.security.SecurityUser;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+@ActiveProfiles({"legacy-ui", "production"})
+@Transactional
+class SessionSecurityTests {
+    @MockitoBean
+    private DataInitializer dataInitializer;
+
+    @Autowired private MockMvc mvc;
+    @Autowired private PasswordEncoder encoder;
+    @Autowired private UtilisateurRepository users;
+    @Autowired private ClientRepository clients;
+    @Autowired private CommandeRepository orders;
+    private final String password = UUID.randomUUID().toString();
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", () -> "jdbc:h2:mem:session_security");
+        registry.add("spring.datasource.driver-class-name", () -> "org.h2.Driver");
+        registry.add("spring.datasource.username", () -> "sa");
+        registry.add("spring.datasource.password", () -> "");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("spring.sql.init.mode", () -> "never");
+    }
+
+    @Test
+    void apiAnonymeEtInterfaceHistoriqueRestentProtegees() throws Exception {
+        for (String path : new String[]{"/api/auth/me", "/api/orders", "/api/orders/1/tracking", "/api/clients/1",
+                "/api/deliverers/1", "/api/incidents", "/api/statistics/revenue"}) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_REQUIRED"));
+        }
+        for (String path : new String[]{"/dashboard", "/statistiques", "/commandes/1", "/incidents"}) {
+            mvc.perform(get(path)).andExpect(redirectedUrl("/login"));
+        }
+        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(content().string(not(containsString("data-fill-pass"))));
+    }
+
+    @Test
+    void connexionRenouvelleLaSessionEtLaDeconnexionLInvalide() throws Exception {
+        var user = account(Role.OPERATOR);
+        var oldSession = new MockHttpSession();
+        String oldId = oldSession.getId();
+        Cookie token = csrf();
+        var result = mvc.perform(post("/api/auth/login").session(oldSession)
+                        .cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("username", user.getUsername()).param("password", password))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge("XSRF-TOKEN", 0))
+                .andReturn();
+
+        var session = (MockHttpSession) result.getRequest().getSession(false);
+        assertNotNull(session);
+        assertNotEquals(oldId, session.getId());
+        var context = (SecurityContext) session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertNull(((SecurityUser) context.getAuthentication().getPrincipal()).getPassword());
+        mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(user.getId().intValue()))
+                .andExpect(jsonPath("$.username").value(user.getUsername()))
+                .andExpect(jsonPath("$.role").value("OPERATOR"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        mvc.perform(post("/api/auth/logout").session(session))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_REJECTED"));
+        Cookie fresh = csrf();
+        assertNotEquals(token.getValue(), fresh.getValue());
+        mvc.perform(post("/api/auth/logout").session(session).cookie(fresh).header("X-XSRF-TOKEN", fresh.getValue()))
+                .andExpect(status().isNoContent()).andExpect(cookie().maxAge("JSESSIONID", 0))
+                .andExpect(cookie().maxAge("XSRF-TOKEN", 0));
+        assertTrue(session.isInvalid());
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void identifiantsInvalidesEtRequetesSansCsrfSontRejetes() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_REJECTED"));
+
+        Cookie token = csrf();
+        mvc.perform(post("/api/auth/login").cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("LOGIN_FORM_REQUIRED"));
+        mvc.perform(post("/api/auth/login").queryParam("ignored", "value")
+                        .cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/login").cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("username", "compte-inexistant").param("password", password))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void userNePeutPasEnumererDesRessourcesSansProprieteVerifiee() throws Exception {
+        var session = login(Role.USER);
+        long id = sampleOrder().getId();
+        for (String path : new String[]{"/api/orders", "/api/orders/" + id, "/api/orders/" + id + "/tracking",
+                "/api/orders/999999", "/api/clients/1", "/api/deliverers/1", "/api/incidents", "/api/statistics/revenue"}) {
+            mvc.perform(get(path).session(session)).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        }
+        mvc.perform(get("/dashboard").session(session)).andExpect(view().name("dashboard-limited"))
+                .andExpect(model().attributeDoesNotExist("stats", "commandesRecentes"));
+        mvc.perform(get("/commandes/" + id).session(session)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void operateurGardeLectureOperationnelleSansAccesFinancierOuCreation() throws Exception {
+        var session = login(Role.OPERATOR);
+        var order = sampleOrder();
+        mvc.perform(get("/api/orders/" + order.getId()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(order.getId().intValue()))
+                .andExpect(jsonPath("$.prix").doesNotExist());
+        mvc.perform(get("/api/orders").session(session).param("sort", "prix,asc")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/statistics/revenue").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/commandes/" + order.getId()).session(session)).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("123456"))));
+        mvc.perform(get("/commandes").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("123456"))));
+        var token = csrf();
+        mvc.perform(post("/api/orders").session(session).cookie(token).header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/incidents/1/resolve").session(session).cookie(token)
+                        .header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void gestionnairesPeuventLireLesFinancesMaisPasModifierSansCsrf() throws Exception {
+        var session = login(Role.MANAGER);
+        var order = sampleOrder();
+        mvc.perform(get("/api/orders/" + order.getId()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.prix").value(123456.0));
+        mvc.perform(get("/api/statistics/revenue").session(session)).andExpect(status().isOk());
+        mvc.perform(post("/api/orders/" + order.getId() + "/cancel").session(session))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_REJECTED"));
+    }
+
+    @Test
+    void administrateurNePeutPasSupprimerUnClientAvecHistorique() throws Exception {
+        var session = login(Role.ADMIN);
+        var order = sampleOrder();
+        var token = csrf();
+        mvc.perform(delete("/api/clients/" + order.getClient().getId()).session(session).cookie(token)
+                        .header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isConflict());
+        assertTrue(orders.existsById(order.getId()));
+        var unreferenced = clients.save(Client.builder().nom("Client sans commande").telephone("0000000001").build());
+        mvc.perform(delete("/api/clients/" + unreferenced.getId()).session(session).cookie(token)
+                        .header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isNoContent());
+    }
+
+    private Utilisateur account(Role role) {
+        return users.save(Utilisateur.builder().username("test-" + UUID.randomUUID())
+                .password(encoder.encode(password)).role(role).build());
+    }
+
+    private Cookie csrf() throws Exception {
+        var response = mvc.perform(get("/api/auth/csrf")).andExpect(status().isNoContent())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andReturn().getResponse();
+        Cookie cookie = response.getCookie("XSRF-TOKEN");
+        assertNotNull(cookie);
+        assertFalse(cookie.isHttpOnly());
+        assertTrue(cookie.getSecure());
+        return cookie;
+    }
+
+    private MockHttpSession login(Role role) throws Exception {
+        Cookie token = csrf();
+        return (MockHttpSession) mvc.perform(post("/api/auth/login").cookie(token)
+                        .header("X-XSRF-TOKEN", token.getValue()).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("username", account(role).getUsername()).param("password", password))
+                .andExpect(status().isNoContent()).andReturn().getRequest().getSession(false);
+    }
+
+    private Commande sampleOrder() {
+        var client = clients.save(Client.builder().nom("Client de test").telephone("0000000000").build());
+        return orders.save(Commande.builder().numero("TEST-" + UUID.randomUUID()).client(client)
+                .adresseEnlevement("Dépôt").adresseLivraison("Point").poids(1.0).volume(1.0).distance(1.0)
+                .zone("Test").prix(123456.0).priorite(PrioriteCommande.NORMALE).statut(StatutCommande.CREEE)
+                .dateCreation(LocalDateTime.now()).datePrevue(LocalDateTime.now().plusDays(1)).build());
+    }
+}

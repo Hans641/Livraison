@@ -15,6 +15,7 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly details: readonly string[] = [],
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -27,7 +28,7 @@ export function normalizeApiError(status: number, body: unknown): ApiError {
   }
 
   const payload = typeof body === 'object' && body !== null
-    ? body as Partial<Record<keyof SpringApiError, unknown>>
+    ? body as Partial<Record<keyof SpringApiError | "code", unknown>>
     : undefined;
   const message = payload?.message;
   const details = payload?.details;
@@ -35,5 +36,6 @@ export function normalizeApiError(status: number, body: unknown): ApiError {
     status,
     typeof message === 'string' && message.trim() ? message : messages[status] ?? 'La requête a échoué.',
     Array.isArray(details) ? details.filter((detail): detail is string => typeof detail === 'string') : [],
+    typeof payload?.code === 'string' ? payload.code : undefined,
   );
 }

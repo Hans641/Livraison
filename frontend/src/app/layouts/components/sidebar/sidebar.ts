@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, PanelLeftClose, PanelLeftOpen, Truck } from 'lucide-angular';
-import { AuthService } from '../../../core/auth/auth.service';
+import { PermissionService } from '../../../core/permissions/permission.service';
 import { navigation, navigationForRole } from '../../../core/navigation/navigation';
 import { Button } from '../../../shared/components/ui/button/button';
 import { UserMenu } from '../user-menu/user-menu';
@@ -38,11 +38,11 @@ import { SidebarLink } from './sidebar-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Sidebar {
-  private readonly user = inject(AuthService).user;
+  private readonly permissions = inject(PermissionService);
   readonly compact = input(false);
   readonly collapsible = input(false);
   readonly toggleRequested = output<void>();
-  protected readonly groups = computed(() => navigationForRole(this.user()?.role));
+  protected readonly groups = computed(() => navigationForRole(this.permissions.roles()[0]));
   protected readonly overview = navigation.overview.path;
   protected readonly brand = Truck;
   protected readonly expandIcon = PanelLeftOpen;

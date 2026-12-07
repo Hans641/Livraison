@@ -1,0 +1,35 @@
+.login-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; }
+.login-form { display: grid; gap: var(--space-5); padding: clamp(1.5rem, 4vw, 3rem); }
+.login-brand, .login-route-title { display: flex; gap: var(--space-2); align-items: center; font-size: var(--type-subheading); font-weight: 600; }
+.login-mark, .login-step-icon {
+  display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none;
+  background: var(--color-primary-light); color: var(--color-primary-ink); border-radius: var(--radius-md);
+}
+.login-mark lucide-icon, .login-step-icon lucide-icon { display: inline-flex; }
+.login-form header p { margin-top: var(--space-1); }
+.login-form form button[type="submit"] { margin-top: var(--space-2); }
+.login-route {
+  display: grid; align-content: center; gap: var(--space-5);
+  border-inline-start: 1px solid var(--color-border); padding: clamp(1.25rem, 3.5vw, 2.5rem);
+  background: var(--color-sidebar);
+}
+.login-route ol {
+  position: relative; display: grid; gap: var(--space-3);
+  padding: var(--space-4); background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-xs);
+}
+.login-route ol::before {
+  content: ""; position: absolute; inset: 2rem auto 2rem calc(var(--space-4) + 1.125rem);
+  border-inline-start: 1px dashed var(--color-focus);
+}
+.login-route li { position: relative; display: flex; align-items: center; gap: var(--space-3); }
+.login-step-icon {
+  width: 2.25rem; height: 2.25rem;
+  border: 1px solid var(--color-border); color: var(--color-text-secondary); background: var(--color-sidebar);
+}
+.login-route li:nth-child(2) .login-step-icon { color: var(--color-primary-ink); background: var(--color-primary-light); }
+
+@media (width < 700px) {
+  .login-card { grid-template-columns: minmax(0, 1fr); }
+  .login-route { display: none; }
+}

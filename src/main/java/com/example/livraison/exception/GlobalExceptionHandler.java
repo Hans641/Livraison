@@ -2,6 +2,7 @@ package com.example.livraison.exception;
 
 import com.example.livraison.dto.response.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -47,9 +48,14 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Donnees invalides", req, details);
     }
 
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleIntegrityViolation(HttpServletRequest req) {
+        return build(HttpStatus.CONFLICT, "L’action est incompatible avec les données associées.", req, null);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneric(Exception ex, HttpServletRequest req) {
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur interne : " + ex.getMessage(), req, null);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Le serveur n’a pas pu traiter la requête.", req, null);
     }
 
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String message, HttpServletRequest req, List<String> details) {

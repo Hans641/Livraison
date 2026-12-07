@@ -1,0 +1,87 @@
+<div class="client-page ui-stack">
+  <a routerLink="/clients" class="client-link">Retour aux clients</a>
+  @let detail = state();
+  @if (!detail || detail.loading) {
+    <div class="surface client-card"><ui-skeleton kind="form" label="Chargement du client" /></div>
+  } @else if (detail?.error; as error) {
+    <ui-error-state [title]="error.status === 404 ? 'Client introuvable' : 'Fiche indisponible'"
+      [message]="error.message" [retryable]="error.status !== 404 && error.status !== 403" (retry)="refresh()" />
+  } @else if (detail?.data; as client) {
+    <app-page-heading [title]="client.nom" [description]="'Client n° ' + client.id">
+      <div page-actions class="ui-cluster">
+        <button uiButton variant="outline" (click)="refresh()">Actualiser</button>
+        @if (permissions.can('clients.manage')) {
+          <a class="ui-button" data-variant="outline" [routerLink]="['/clients', client.id, 'modifier']">Modifier le client</a>
+          <button uiButton variant="outline" [loading]="busy()" (click)="requestDelete()">Supprimer</button>
+        }
+        @if (permissions.can('orders.create')) {
+          <a class="ui-button" data-variant="primary" routerLink="/commandes/nouvelle" [queryParams]="{ clientId: client.id }">Nouvelle commande</a>
+        }
+      </div>
+    </app-page-heading>
+    @if (problem()) { <ui-alert title="Suppression impossible" tone="danger">{{ problem() }}</ui-alert> }
+    <div class="client-grid">
+      <section class="surface client-card ui-stack">
+        <h2 class="ui-section-title ui-cluster"><span class="client-avatar" aria-hidden="true">{{ initials(client.nom) }}</span> Coordonnées</h2>
+        <dl class="ui-stack">
+          <div><dt class="ui-caption">Téléphone</dt><dd>{{ client.telephone }}</dd></div>
+          <div><dt class="ui-caption">Adresse électronique</dt><dd>{{ client.email || 'Non renseignée' }}</dd></div>
+          <div><dt class="ui-caption">Adresse principale</dt><dd>{{ client.adresseParDefaut || 'Non renseignée' }}</dd></div>
+        </dl>
+      </section>
+      <section class="surface client-card ui-stack">
+        <h2 class="ui-section-title">Activité des commandes</h2>
+        @if (metrics()?.data; as activity) {
+          @let stats = counts(activity);
+          <div class="client-grid">
+            <p>Total · <strong>{{ stats.total }}</strong></p><p>Livrées · <strong>{{ stats.delivered }}</strong></p>
+            <p>En cours · <strong>{{ stats.active }}</strong></p><p>Annulées · <strong>{{ stats.cancelled }}</strong></p>
+          </div>
+          <p class="ui-secondary">Dernière commande · {{ date(activity.lastOrder) }}</p>
+          @if (permissions.can('finance.read')) {
+            <p>Montant cumulé des commandes · <strong>{{ amount(activity.orderValue) }}</strong></p>
+          }
+          <ul class="client-chart ui-stack" aria-label="Répartition cumulée des commandes par statut">
+            @for (entry of distribution().entries; track entry.status) {
+              <li><span>{{ labels[entry.status].label }}</span>
+                <meter min="0" [max]="distribution().maximum" [value]="entry.count" aria-hidden="true"></meter>
+                <strong>{{ entry.count }}</strong>
+              </li>
+            } @empty { <li class="ui-caption">Aucune commande associée.</li> }
+          </ul>
+        } @else if (metrics()?.error; as error) {
+          <ui-error-state title="Activité indisponible" [message]="error.message" (retry)="refresh()" />
+        } @else { <ui-skeleton kind="form" label="Chargement de l’activité" /> }
+      </section>
+    </div>
+    <section class="surface client-table">
+      <div class="client-card ui-stack">
+        <h2 class="ui-section-title">Historique des commandes</h2>
+        <form class="ui-cluster client-filters" [formGroup]="history" (ngSubmit)="apply()">
+          <ui-form-field controlId="client-order-status" label="Statut">
+            <select uiInput formControlName="status"><option value="">Tous</option>
+              @for (status of statuses; track status) { <option [value]="status">{{ labels[status].label }}</option> }
+            </select>
+          </ui-form-field>
+          <ui-form-field controlId="client-order-from" label="Créée à partir du"><input uiDateInput formControlName="from" /></ui-form-field>
+          <ui-form-field controlId="client-order-to" label="Créée jusqu’au"><input uiDateInput formControlName="to" /></ui-form-field>
+          <button uiButton variant="outline" type="submit">Filtrer l’historique</button>
+          <button uiButton variant="ghost" (click)="reset()">Réinitialiser</button>
+        </form>
+        @if (invalidPeriod()) { <p class="ui-field-error" role="alert">Choisissez une période valide.</p> }
+      </div>
+      <ng-template #reference let-order><a class="client-link" [routerLink]="['/commandes', order.id]">{{ order.numero }}</a></ng-template>
+      <ng-template #status let-order><app-order-status [status]="order.statut" /></ng-template>
+      <ui-data-table label="Commandes du client" [columns]="columns()" [rows]="orders()?.data?.content ?? []" [rowKey]="rowKey"
+        [sort]="query().sort" (sortChange)="sort($event)" [loading]="orders()?.loading ?? true"
+        [error]="orders()?.error?.message ?? null" (retry)="refresh()"
+        [emptyLabel]="query().status || query().from || query().to ? 'Aucune commande pour ces critères' : 'Aucune commande pour ce client'" />
+      @if (orders()?.data; as pageData) {
+        <div class="client-card"><ui-pagination [pageIndex]="pageData.number" [pageSize]="pageData.size"
+          [totalItems]="pageData.totalElements" (pageChange)="page($event)" /></div>
+      }
+    </section>
+    <ui-confirm-dialog title="Supprimer ce client ?" description="La suppression définitive est possible uniquement si aucune commande n’est associée."
+      actionLabel="Supprimer définitivement" (closed)="remove($event)" />
+  }
+</div>

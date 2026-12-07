@@ -43,7 +43,7 @@ try {
   await snap(page, '02-validation');
 
   const search = page.getByRole('searchbox', { name: 'Rechercher un client' });
-  const searched = page.waitForRequest(req => new URL(req.url()).searchParams.get('recherche') === 'Maison Atlas');
+  const searched = page.waitForRequest(req => new URL(req.url()).pathname === '/api/clients/search' && req.postDataJSON()?.recherche === 'Maison Atlas');
   await search.fill('Maison Atlas');
   await searched;
   const client = page.getByRole('button', { name: /Maison Atlas/ }).first();

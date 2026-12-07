@@ -47,6 +47,35 @@ public interface CommandeRepository extends JpaRepository<Commande, Long>, JpaSp
 
     boolean existsByLivreurId(Long livreurId);
 
+    interface ClientOrderCount {
+        Long getClientId();
+        long getTotal();
+        LocalDateTime getLastOrder();
+    }
+
+    interface ClientStatusCount extends StatusCount {
+        Double getOrderValue();
+        LocalDateTime getLastOrder();
+    }
+
+    @Query("""
+            select c.client.id as clientId, count(c) as total, max(c.dateCreation) as lastOrder
+            from Commande c where c.client.id in :ids group by c.client.id
+            """)
+    List<ClientOrderCount> clientOrderCounts(List<Long> ids);
+
+    @Query("""
+            select c.statut as status, count(c) as total, sum(c.prix) as orderValue, max(c.dateCreation) as lastOrder
+            from Commande c where c.client.id = :id group by c.statut
+            """)
+    List<ClientStatusCount> clientOutcomes(Long id);
+
+    @Query("select count(distinct c.client.id) from Commande c")
+    long countClientsWithOrders();
+
+    @Query("select count(distinct c.client.id) from Commande c where c.dateCreation between :from and :to")
+    long countClientsWithOrdersBetween(LocalDateTime from, LocalDateTime to);
+
     boolean existsByClientId(Long clientId);
 
     Optional<Commande> findByNumero(String numero);

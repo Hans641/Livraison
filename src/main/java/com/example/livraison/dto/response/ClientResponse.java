@@ -15,4 +15,6 @@ public class ClientResponse {
     private String telephone;
     private String email;
     private String adresseParDefaut;
+    private Long orderCount;
+    private java.time.LocalDateTime lastOrder;
 }

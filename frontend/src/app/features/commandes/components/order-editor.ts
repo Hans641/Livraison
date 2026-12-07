@@ -30,6 +30,7 @@ export class OrderEditor implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly order = input<Order>();
+  readonly initialClient = input<Client>();
   readonly saved = output<Order>();
   readonly cancel = output<void>();
 
@@ -63,6 +64,11 @@ export class OrderEditor implements OnInit {
 
   ngOnInit(): void {
     this.form = makeOrderForm(this.order());
+    const initialClient = this.initialClient();
+    if (!this.order() && initialClient) {
+      this.client.set(initialClient);
+      this.form.controls.clientId.setValue(initialClient.id, { emitEvent: false });
+    }
     const initial = this.form.getRawValue();
     const initialSnapshot = JSON.stringify(initial);
     this.value.set(initial);

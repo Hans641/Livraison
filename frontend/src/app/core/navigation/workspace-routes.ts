@@ -13,20 +13,17 @@ function pending(section: NavigationId, suffix = '', title?: string, permission?
   };
 }
 
-const leaveOrderEditor: CanDeactivateFn<import('../../features/commandes/pages/order-editor-page').OrderEditorPage> =
+const leaveEditor: CanDeactivateFn<{ mayLeave(destination: string): boolean | Promise<boolean> }> =
   (component, _route, _state, next) => component.mayLeave(next.url);
 
 function editor(suffix: string, title: string, permission: Permission): Route {
   return {
     ...pending('orders', suffix, title, permission),
     loadComponent: () => import('../../features/commandes/pages/order-editor-page').then(m => m.OrderEditorPage),
-    canDeactivate: [leaveOrderEditor],
+    canDeactivate: [leaveEditor],
     runGuardsAndResolvers: 'pathParamsChange',
   };
 }
-
-const leaveDelivererEditor: CanDeactivateFn<import('../../features/livreurs/deliverer-editor').DelivererEditor> =
-  (component, _route, _state, next) => component.mayLeave(next.url);
 
 export const workspaceRoutes: Routes = [
   pending('overview'),
@@ -40,14 +37,26 @@ export const workspaceRoutes: Routes = [
     loadComponent: () => import('../../features/commandes/pages/order-detail').then(m => m.OrderDetail) },
   { ...pending('tracking'),
     loadComponent: () => import('../../features/commandes/pages/orders-list').then(m => m.OrdersList) },
-  pending('clients'),
+  ...[
+    { suffix: '/nouveau', title: 'Nouveau client' },
+    { suffix: '/:id/modifier', title: 'Modifier le client' },
+  ].map(({ suffix, title }) => ({
+    ...pending('clients', suffix, title, 'clients.manage'),
+    loadComponent: () => import('../../features/clients/client-editor').then(m => m.ClientEditor),
+    canDeactivate: [leaveEditor],
+    runGuardsAndResolvers: 'pathParamsChange' as const,
+  })),
+  { ...pending('clients', '/:id', 'Fiche client'),
+    loadComponent: () => import('../../features/clients/client-detail').then(m => m.ClientDetail) },
+  { ...pending('clients'),
+    loadComponent: () => import('../../features/clients/client-list').then(m => m.ClientList) },
   ...[
     { suffix: '/nouveau', title: 'Nouveau livreur' },
     { suffix: '/:id/modifier', title: 'Modifier le livreur' },
   ].map(({ suffix, title }) => ({
     ...pending('deliverers', suffix, title, 'deliverers.manage'),
     loadComponent: () => import('../../features/livreurs/deliverer-editor').then(m => m.DelivererEditor),
-    canDeactivate: [leaveDelivererEditor],
+    canDeactivate: [leaveEditor],
     runGuardsAndResolvers: 'pathParamsChange' as const,
   })),
   { ...pending('deliverers', '/:id', 'Fiche du livreur'),

@@ -10,5 +10,8 @@ public interface ClientService {
     ClientResponse modifier(Long id, ClientRequest req);
     ClientResponse obtenir(Long id);
     Page<ClientResponse> lister(String recherche, Pageable pageable);
+    Page<ClientResponse> rechercher(com.example.livraison.dto.request.ClientSearchRequest criteria, Pageable pageable);
+    com.example.livraison.dto.response.ClientSummary summary();
+    com.example.livraison.dto.response.ClientMetrics metrics(Long id);
     void supprimer(Long id);
 }

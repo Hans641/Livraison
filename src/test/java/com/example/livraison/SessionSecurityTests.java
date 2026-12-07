@@ -472,6 +472,62 @@ class SessionSecurityTests {
                 .andExpect(status().isNoContent());
     }
 
+    @Test
+    void clientsRecherchePriveeHistoriqueEtMontantsRespectentLesPermissions() throws Exception {
+        var manager = login(Role.MANAGER);
+        var operator = login(Role.OPERATOR);
+        var reader = login(Role.USER);
+        var token = csrf();
+        String body = """
+                {"nom":"Atelier Contrat","telephone":"+000 012 34","email":"atelier@example.test","adresseParDefaut":"Dépôt A"}
+                """;
+        String endpoint = "/api/clients";
+        mvc.perform(post(endpoint).session(operator).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(post(endpoint).session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                .contentType(MediaType.APPLICATION_JSON).content(body.replace("atelier@example.test", "invalid")))
+                .andExpect(status().isBadRequest());
+        int id = com.jayway.jsonpath.JsonPath.read(mvc.perform(post(endpoint).session(manager).cookie(token)
+                .header("X-XSRF-TOKEN", token.getValue()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        var client = clients.findById((long) id).orElseThrow();
+        var order = sampleOrder();
+        order.setClient(client);
+        order.setDateCreation(LocalDateTime.now().minusDays(5));
+        orders.saveAndFlush(order);
+        var future = sampleOrder();
+        future.setDateCreation(LocalDateTime.now().plusDays(2));
+        orders.saveAndFlush(future);
+
+        String search = """
+                {"recherche":"ATELIER@EXAMPLE.TEST","withOrders":true,"withEmail":true}
+                """;
+        mvc.perform(post(endpoint + "/search").session(operator).contentType(MediaType.APPLICATION_JSON).content(search))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(endpoint + "/search").session(operator).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                .contentType(MediaType.APPLICATION_JSON).content(search))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].orderCount").value(1));
+        mvc.perform(get(endpoint + "/summary").session(operator)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.recentClients").value(1)).andExpect(jsonPath("$.orders").value(2));
+
+        String path = endpoint + "/" + id;
+        mvc.perform(put(path).session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                .contentType(MediaType.APPLICATION_JSON).content(body.replace("Dépôt A", "Dépôt B")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adresseParDefaut").value("Dépôt B"));
+        mvc.perform(get(path + "/orders").session(operator).param("status", "CREEE").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].adresseLivraison").value("Point"))
+                .andExpect(jsonPath("$.content[0].prix").doesNotExist());
+        mvc.perform(get(path + "/metrics").session(manager)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.byStatus.CREEE").value(1)).andExpect(jsonPath("$.orderValue").value(123456.0));
+        mvc.perform(get(path + "/metrics").session(operator)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderValue").doesNotExist());
+        mvc.perform(get(path + "/orders").session(reader)).andExpect(status().isForbidden());
+        mvc.perform(delete(path).session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isConflict());
+    }
+
     private Livreur deliverer(String name, String zone, double capacity, StatutLivreur state) {
         return deliverers.save(Livreur.builder().nom(name).zoneActivite(zone).telephone("0000000000")
                 .vehicule("Vélo").statut(state).capaciteMaximale(capacity).build());

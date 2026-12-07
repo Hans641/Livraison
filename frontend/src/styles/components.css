@@ -222,3 +222,56 @@ textarea.ui-control { min-height: 5.5rem; resize: vertical; }
   .ui-button, .ui-button[data-size="small"] { min-width: var(--height-touch); }
   .ui-field:has(:is([type="checkbox"],[type="radio"])) { min-height: var(--height-touch); }
 }
+
+/* Shared page and control layout across the authenticated workspace. */
+.ui-page-heading {
+  display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
+  gap: var(--space-3); overflow-wrap: anywhere;
+}
+.ui-page-heading > * { min-inline-size: 0; max-inline-size: 100%; }
+.ui-button { position: relative; max-inline-size: 100%; overflow-wrap: anywhere; }
+.ui-button-icon { display: inline-grid; place-items: center; inline-size: var(--icon-md); block-size: var(--icon-md); flex: none; }
+.ui-button-progress {
+  position: absolute; inset: auto var(--space-2) 2px; height: 2px;
+  background: currentColor; border-radius: var(--radius-xs);
+}
+.ui-button[aria-busy="true"] { cursor: progress; }
+.ui-table-scroll { overscroll-behavior-inline: contain; }
+.ui-table tbody tr:focus-within { background: var(--color-hover); }
+.ui-sort { overflow-wrap: normal; }
+.ui-filter-disclosure.ui-button { display: none; }
+.ui-filter-controls > * { min-inline-size: 0; max-inline-size: 100%; }
+.ui-dialog-content { overscroll-behavior: contain; scroll-padding: var(--space-4); overflow-wrap: anywhere; }
+.ui-dialog > :is(header, footer) { flex: none; }
+.ui-dialog > footer { flex-wrap: wrap; gap: var(--space-2); }
+.ui-toast > div { min-inline-size: 0; overflow-wrap: anywhere; }
+.ui-toast { grid-template-columns: auto minmax(0, 1fr) auto; }
+.ui-toasts {
+  --toast-end: max(var(--space-4), env(safe-area-inset-right));
+  --toast-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  inset: auto var(--toast-end) var(--toast-bottom) auto;
+  width: min(23rem, calc(100% - var(--toast-end) - max(var(--space-4), env(safe-area-inset-left))));
+}
+.ui-skeleton-group[data-kind="chart"] {
+  block-size: var(--height-chart); grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end;
+}
+.ui-skeleton-group[data-kind="chart"] .ui-skeleton { inline-size: 100%; block-size: 60%; }
+.ui-skeleton-group[data-kind="chart"] .ui-skeleton:nth-child(even) { block-size: 80%; }
+.ui-skeleton-group[data-kind="chart"] .ui-skeleton:first-child { block-size: 45%; }
+
+@media (width < 768px) {
+  .ui-page-heading { gap: var(--space-2) var(--space-3); }
+  .ui-filter-disclosure.ui-button { display: inline-flex; }
+  .ui-filter-controls.ui-filter-disclosed { flex-basis: 100%; }
+  .ui-filter-disclosed:not(.ui-filter-expanded) { display: none; }
+  .ui-filter-disclosed form, .ui-filter-disclosed form > ui-form-field { inline-size: 100%; }
+  .ui-dialog { max-height: calc(100dvh - max(var(--space-4), env(safe-area-inset-top)) - max(var(--space-4), env(safe-area-inset-bottom))); }
+  .ui-drawer-panel { max-height: 100dvh; }
+  .ui-drawer-panel > header { padding-block-start: max(var(--space-4), env(safe-area-inset-top)); }
+  .ui-drawer-panel > footer { padding-block-end: max(var(--space-3), env(safe-area-inset-bottom)); }
+  .ui-table .ui-sort { min-block-size: var(--height-touch); }
+}
+
+@media (pointer: coarse) {
+  .ui-control:not([type="checkbox"], [type="radio"]), input[uiSearchInput] { font-size: max(1rem, var(--type-body)); }
+}

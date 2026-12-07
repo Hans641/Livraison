@@ -51,6 +51,8 @@
   --height-input: 2.5rem;
   --height-touch: 2.75rem;
   --height-table-row: 2.75rem;
+  --height-chart: 14.375rem;
+  --workspace-max: 112rem;
   --height-badge: 1.5rem;
   --icon-sm: .875rem;
   --icon-md: 1rem;
@@ -63,9 +65,10 @@
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 3%);
   --shadow-sm: 0 2px 4px rgb(0 0 0 / 5%);
   --shadow-md: 0 4px 12px rgb(0 0 0 / 7%);
-  --transition-fast: 150ms;
-  --transition-normal: 200ms;
+  --transition-fast: 120ms;
+  --transition-normal: 180ms;
   --transition-slow: 250ms;
+  --ease-out: cubic-bezier(.2, .65, .3, 1);
   --z-sticky: 5;
   --z-toast: 1100;
 }

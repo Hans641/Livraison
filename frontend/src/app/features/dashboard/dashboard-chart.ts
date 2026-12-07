@@ -10,7 +10,7 @@ import { loadChart } from '../../shared/analytics/chart-library';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     :host { display: block; min-width: 0; }
-    .chart-area { position: relative; height: 230px; overflow: hidden; }
+    .chart-area { position: relative; height: var(--height-chart); overflow: hidden; }
     canvas { max-inline-size: 100%; }
     .chart-status { width: min(210px, 100%); height: 165px; margin-inline: auto; }
     table { width: 100%; font-variant-numeric: tabular-nums; }

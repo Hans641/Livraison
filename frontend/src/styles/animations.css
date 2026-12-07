@@ -1,16 +1,20 @@
-@keyframes ui-fade { from { opacity: 0; } }
+@keyframes ui-fade { from { opacity: .65; transform: translateY(2px); } }
 @keyframes ui-pop { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes ui-slide { from { opacity: 0; transform: translateX(var(--slide-from, 1rem)); } }
 @keyframes ui-spin { to { transform: rotate(1turn); } }
 @keyframes ui-pulse { 50% { opacity: .55; } }
 
-.ui-menu, .ui-dialog, .ui-toast { animation: ui-pop var(--transition-normal) ease-out; }
-.ui-drawer-panel { animation: ui-slide var(--transition-slow) ease-out; }
+.ui-menu, .ui-dialog, .ui-toast { animation: ui-pop var(--transition-normal) var(--ease-out); }
+.ui-drawer-panel { animation: ui-slide var(--transition-slow) var(--ease-out); }
 .ui-spinner { animation: ui-spin .75s linear infinite; }
 .ui-skeleton { animation: ui-pulse 1.5s ease-in-out infinite; }
 .ui-button, .ui-control { transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast); }
 
+.shell-content > router-outlet + * { animation: ui-fade var(--transition-normal) var(--ease-out); }
+.ui-button-progress { animation: ui-pulse .9s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
+  .shell-content > router-outlet + *, .ui-button-progress { animation: none; }
   .ui-menu, .ui-dialog, .ui-toast, .ui-drawer-panel, .ui-spinner, .ui-skeleton { animation: none; }
   .ui-button, .ui-control { transition: none; }
 }

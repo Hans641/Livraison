@@ -16,6 +16,9 @@ export class ToastService {
   readonly messages = this.state.asReadonly();
 
   show(message: ToastMessage) {
+    const existing = this.messages().find(item => item.title === message.title
+      && item.description === message.description && item.tone === message.tone);
+    if (existing) return existing.id;
     const id = ++this.sequence;
     this.state.update(items => [...items, { ...message, id }]);
     return id;

@@ -252,6 +252,51 @@ class SessionSecurityTests {
                 .password(encoder.encode(password)).role(role).build());
     }
 
+    @Test
+    void creationModificationPrixEtTransitionRestentSousControleServeur() throws Exception {
+        var client = clients.save(Client.builder().nom("Client formulaire").telephone("0000000071").build());
+        var manager = login(Role.MANAGER);
+        var token = csrf();
+        String delivery = """
+                {"adresseEnlevement":"Dépôt A","adresseLivraison":"Dépôt B","poids":3.5,"volume":0.25,
+                 "priorite":"URGENTE","distance":12.5,"zone":"Nord","datePrevue":"2032-10-12T13:45"}
+                """;
+        String create = delivery.replaceFirst("\\{", "{\"clientId\":" + client.getId() + ",");
+        double estimate = ((Number) com.jayway.jsonpath.JsonPath.read(mvc.perform(
+                        post("/api/orders/estimate").session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                                .contentType(MediaType.APPLICATION_JSON).content(delivery))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.estimation")).doubleValue();
+
+        mvc.perform(post("/api/orders").session(manager).contentType(MediaType.APPLICATION_JSON).content(create))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_REJECTED"));
+        int id = com.jayway.jsonpath.JsonPath.read(mvc.perform(
+                        post("/api/orders").session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                                .contentType(MediaType.APPLICATION_JSON).content(create))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.statut").value("CREEE"))
+                .andExpect(jsonPath("$.prix").value(estimate)).andReturn().getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(put("/api/orders/" + id).session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(delivery.replace("Dépôt B", "Dépôt C")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adresseLivraison").value("Dépôt C"))
+                .andExpect(jsonPath("$.clientId").value(client.getId().intValue()));
+        mvc.perform(post("/api/orders").session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(create.replace("3.5", "0")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details[0]").value(containsString("poids")));
+        mvc.perform(post("/api/orders").session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(create.replace("2032-10-12T13:45", "hier")))
+                .andExpect(status().isBadRequest());
+
+        var operator = login(Role.OPERATOR);
+        mvc.perform(post("/api/orders/estimate").session(operator).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(delivery)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/orders/" + id).session(operator).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(delivery)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/orders/" + id + "/cancel").session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/orders/" + id).session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(delivery)).andExpect(status().isBadRequest());
+    }
+
     private Cookie csrf() throws Exception {
         var response = mvc.perform(get("/api/auth/csrf")).andExpect(status().isNoContent())
                 .andExpect(header().string("Cache-Control", containsString("no-store")))

@@ -17,7 +17,7 @@
     </section>
   } @else if (result.data; as order) {
     <app-page-heading [title]="order.numero" description="Informations et avancement de la commande.">
-      <app-order-actions page-actions [order]="order" (changed)="refresh()" />
+      <app-order-actions page-actions [order]="order" (editRequested)="editOrder(order.id)" (changed)="refresh()" />
     </app-page-heading>
 
     <div class="order-sections">

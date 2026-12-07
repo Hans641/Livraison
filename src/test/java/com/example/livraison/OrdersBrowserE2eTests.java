@@ -63,7 +63,12 @@ class OrdersBrowserE2eTests {
         users.save(Utilisateur.builder().username("operations-test").password(encoder.encode(password)).role(Role.OPERATOR).build());
         createOrders();
 
-        var command = new ProcessBuilder("node", "scripts/orders.browser.mjs")
+        runBrowser("scripts/orders.browser.mjs", password);
+        runBrowser("scripts/order-editor.browser.mjs", password);
+    }
+
+    private void runBrowser(String script, String password) throws Exception {
+        var command = new ProcessBuilder("node", script)
                 .directory(Path.of("frontend").toFile()).redirectErrorStream(true);
         command.environment().put("UI_BASE_URL", "http://127.0.0.1:" + port);
         command.environment().put("E2E_ORDERS_PASSWORD", password);
@@ -84,9 +89,13 @@ class OrdersBrowserE2eTests {
         String[] destinations = {"Dépôt Nord", "Relais du Parc", "Plateforme Est", "Centre de distribution", "Point Rivage", "Entrepôt Sud"};
         StatutCommande[] statuses = {StatutCommande.CREEE, StatutCommande.ASSIGNEE, StatutCommande.PRISE_EN_CHARGE,
                 StatutCommande.EN_TRANSIT, StatutCommande.LIVREE, StatutCommande.ANNULEE};
+        Client[] fixtureClients = new Client[businesses.length];
+        for (int i = 0; i < businesses.length; i++) {
+            fixtureClients[i] = clients.save(Client.builder().nom(businesses[i]).telephone("000000000" + i).build());
+        }
         for (int i = 1; i <= 26; i++) {
             int rank = (i - 1) % businesses.length;
-            var client = clients.save(Client.builder().nom(businesses[rank]).telephone("0000000000").build());
+            var client = fixtureClients[rank];
             var schedule = LocalDateTime.of(2030, 1, i, 10, 30);
             orders.save(Commande.builder().numero("EXP-2030-%04d".formatted(i)).client(client)
                     .adresseEnlevement("Hub central").adresseLivraison(destinations[rank]).zone("Secteur " + (rank + 1))

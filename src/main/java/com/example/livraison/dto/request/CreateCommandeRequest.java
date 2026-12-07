@@ -4,6 +4,7 @@ import com.example.livraison.entity.enums.PrioriteCommande;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -19,9 +20,11 @@ public class CreateCommandeRequest {
     private Long clientId;
 
     @NotBlank(message = "l'adresse d'enlevement est obligatoire")
+    @Size(max = 255, message = "255 caracteres au maximum")
     private String adresseEnlevement;
 
     @NotBlank(message = "l'adresse de livraison est obligatoire")
+    @Size(max = 255, message = "255 caracteres au maximum")
     private String adresseLivraison;
 
     @NotNull @Positive(message = "le poids doit etre positif")
@@ -37,6 +40,7 @@ public class CreateCommandeRequest {
     private Double distance;
 
     @NotBlank(message = "la zone est obligatoire")
+    @Size(max = 255, message = "255 caracteres au maximum")
     private String zone;
 
     @NotNull(message = "la date prevue est obligatoire")

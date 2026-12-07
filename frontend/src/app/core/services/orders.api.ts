@@ -3,7 +3,7 @@ import { apiParams } from '../http/api-params';
 import { ApiService } from '../http/api.service';
 import type {
   CreateOrderRequest, DeliveryProof, DeliveryProofRequest, Incident, IncidentRequest,
-  Order, OrderListRequest, OrderSummary, Page, UpdateOrderRequest,
+  Order, OrderEstimateRequest, OrderListRequest, OrderSummary, Page, UpdateOrderRequest,
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -20,6 +20,10 @@ export class OrdersApi {
 
   get(id: number) {
     return this.api.get<Order>(`/orders/${id}`);
+  }
+
+  estimate(body: OrderEstimateRequest) {
+    return this.api.post<{ estimation: number }>('/orders/estimate', body);
   }
 
   create(body: CreateOrderRequest) {

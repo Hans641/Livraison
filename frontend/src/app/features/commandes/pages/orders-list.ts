@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, t
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Filter, RefreshCw } from 'lucide-angular';
+import { Filter, LucideAngularModule, Plus, RefreshCw } from 'lucide-angular';
 import { BehaviorSubject, combineLatest, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
 import type { Order, OrderPriority, OrderStatus } from '../../../core/models/api.models';
 import { PermissionService } from '../../../core/permissions/permission.service';
@@ -26,7 +26,7 @@ import {
 } from '../order-view';
 
 @Component({
-  imports: [PageHeading, RouterLink, Button, DataTable, Pagination, FilterBar, Modal, FormField,
+  imports: [PageHeading, LucideAngularModule, RouterLink, Button, DataTable, Pagination, FilterBar, Modal, FormField,
     NativeControl, SearchInput, ReactiveFormsModule, StatusBadge, OrderStatusBadge, OrderSummaryCards, OrderActions, Alert],
   templateUrl: './orders-list.html',
   styleUrl: './orders-list.css',
@@ -43,6 +43,11 @@ export class OrdersList {
   protected readonly financials = computed(() => this.permissions.can('finance.read'));
   protected readonly query = computed(() => parseOrdersQuery(this.params(), this.financials()));
   protected readonly reference = computed(() => this.query().reference ?? '');
+  protected readonly createIcon = Plus;
+  protected readonly canCreate = computed(() => this.permissions.can('orders.create'));
+  protected editOrder(id: number): void {
+    void this.router.navigate(['/commandes', id, 'modifier'], { queryParams: this.context() });
+  }
   protected readonly context = computed(() => listParams(this.query()));
   protected readonly sort = computed<TableSort>(() => ({ key: this.query().sort, direction: this.query().direction }));
 

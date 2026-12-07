@@ -20,6 +20,8 @@ export interface UpdateOrderRequest {
   datePrevue: string;
 }
 
+export type OrderEstimateRequest = Pick<UpdateOrderRequest, 'distance' | 'poids' | 'volume' | 'priorite'>;
+
 export interface CreateOrderRequest extends UpdateOrderRequest {
   clientId: number;
 }

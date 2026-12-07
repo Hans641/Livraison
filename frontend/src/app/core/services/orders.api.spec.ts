@@ -8,7 +8,7 @@ import { expect, it } from 'vitest';
 import { ApiService } from '../http/api.service';
 import { OrdersApi } from './orders.api';
 
-it('encode les paramètres Spring et consomme les ressources de lecture dédiées', async () => {
+it('encode les paramètres Spring et respecte les contrats des ressources de commande', async () => {
   const injector = createEnvironmentInjector([
     provideHttpClient(), provideHttpClientTesting(), ApiService, OrdersApi,
     { provide: ɵINJECTOR_SCOPE, useValue: "root" },
@@ -36,6 +36,25 @@ it('encode les paramètres Spring et consomme les ressources de lecture dédiée
     const detail = firstValueFrom(api.get(42));
     http.expectOne({ method: 'GET', url: '/api/orders/42' }).flush({ id: 42, statut: 'CREEE' });
     await expect(detail).resolves.toMatchObject({ id: 42 });
+    const pricing = { distance: 10, poids: 2, volume: 1, priorite: 'NORMALE' } as const;
+    const estimate = firstValueFrom(api.estimate(pricing));
+    const estimateCall = http.expectOne({ method: 'POST', url: '/api/orders/estimate' });
+    expect(estimateCall.request.body).toEqual(pricing);
+    estimateCall.flush({ estimation: 500 });
+    await expect(estimate).resolves.toEqual({ estimation: 500 });
+
+    const fields = { ...pricing, adresseEnlevement: 'Dépôt A', adresseLivraison: 'Dépôt B', zone: 'Nord', datePrevue: '2032-10-12T13:45' };
+    const create = firstValueFrom(api.create({ ...fields, clientId: 7 }));
+    const createCall = http.expectOne({ method: 'POST', url: '/api/orders' });
+    expect(createCall.request.body).toEqual({ ...fields, clientId: 7 });
+    createCall.flush({ id: 42 }, { status: 201, statusText: 'Created' });
+    await expect(create).resolves.toMatchObject({ id: 42 });
+
+    const update = firstValueFrom(api.update(42, fields));
+    const updateCall = http.expectOne({ method: 'PUT', url: '/api/orders/42' });
+    expect(updateCall.request.body).toEqual(fields);
+    updateCall.flush({ id: 42, ...fields });
+    await expect(update).resolves.toMatchObject({ id: 42, adresseLivraison: 'Dépôt B' });
     http.verify();
   } finally {
     injector.destroy();

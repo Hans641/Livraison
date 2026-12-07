@@ -1,0 +1,104 @@
+<div class="orders-page">
+  <app-page-heading title="Commandes" description="Consultez vos commandes et suivez leur avancement.">
+    <button page-actions uiButton variant="outline" [icon]="refreshIcon" [loading]="results().loading"
+      (click)="refresh()">Actualiser</button>
+  </app-page-heading>
+
+  <section aria-label="Statistiques des commandes" class="ui-stack">
+    <app-order-summary [summary]="summary().data" [loading]="summary().loading" />
+    @if (summary().error) {
+      <ui-alert tone="warning" title="Indicateurs indisponibles">Actualisez la page pour réessayer.</ui-alert>
+    }
+  </section>
+
+  <section aria-labelledby="orders-results-title" class="surface orders-results">
+    <div class="orders-toolbar">
+      <h2 class="ui-section-title" id="orders-results-title">Toutes les commandes</h2>
+      <ui-filter-bar>
+        <div filter-controls class="orders-controls">
+          <ui-search class="orders-search">
+            <input type="search" uiSearchInput aria-label="Rechercher par référence"
+              placeholder="Rechercher par référence" maxlength="64" [formControl]="search"
+              [attr.aria-invalid]="invalidReference() ? 'true' : null"
+              [attr.aria-describedby]="invalidReference() ? 'orders-reference-error' : null" />
+          </ui-search>
+          <button uiButton variant="outline" [icon]="filterIcon" (click)="openFilters()">
+            Filtres @if (filterCount()) { <span class="orders-counter">{{ filterCount() }}</span> }
+          </button>
+        </div>
+        @if (query().status; as status) {
+          <ui-status-badge filter-active [label]="statusLabel(status).label" [tone]="statusLabel(status).tone" />
+        }
+        @if (query().priority; as priority) {
+          <ui-status-badge filter-active [label]="'Priorité ' + priorityLabel[priority]" />
+        }
+        @if (query().plannedFrom; as start) {
+          <ui-status-badge filter-active [label]="'Prévue dès le ' + date(start)" />
+        }
+        @if (query().plannedTo; as end) {
+          <ui-status-badge filter-active [label]="'Prévue jusqu’au ' + date(end)" />
+        }
+        @if (reference() || filterCount()) {
+          <button filter-reset uiButton variant="ghost" size="small" (click)="resetFilters()">Réinitialiser</button>
+        }
+      </ui-filter-bar>
+      @if (invalidReference()) {
+        <p id="orders-reference-error" class="ui-field-error" role="alert">Utilisez des lettres, des chiffres ou des tirets.</p>
+      }
+    </div>
+
+    <ng-template #referenceCell let-order>
+      <a class="orders-reference" [routerLink]="['/commandes', order.id]" [queryParams]="context()">{{ order.numero }}</a>
+    </ng-template>
+    <ng-template #deliveryCell let-order>
+      <span class="orders-destination" [title]="order.adresseLivraison">{{ order.adresseLivraison }}</span>
+      <span class="ui-caption orders-zone">{{ order.zone }}</span>
+    </ng-template>
+    <ng-template #statusCell let-order><app-order-status [status]="order.statut" /></ng-template>
+    <ng-template #actionCell let-order>
+      <app-order-actions [order]="order" [compact]="true" [includeDetails]="true"
+        (detailsRequested)="openDetails(order.id)" (changed)="refresh()" />
+    </ng-template>
+
+    @let state = results();
+    <ui-data-table label="Liste des commandes" [columns]="columns()" [rows]="state.data?.content ?? []"
+      [rowKey]="identify" [sort]="sort()" [loading]="state.loading" [error]="state.error?.message ?? null"
+      [emptyLabel]="reference() || filterCount() ? 'Aucune commande ne correspond à ces critères' : 'Aucune commande enregistrée'"
+      (sortChange)="changeSort($event)" (retry)="refresh()" />
+
+    @if (state.data; as page) {
+      <div class="orders-footer">
+        <ui-pagination [pageIndex]="page.number" [pageSize]="page.size" [totalItems]="page.totalElements"
+          [pageSizes]="pageSizes" (pageChange)="update({ page: $event })" (pageSizeChange)="update({ size: $event, page: 0 })" />
+      </div>
+    }
+  </section>
+</div>
+
+<ui-drawer #filters title="Filtres des commandes">
+  <form class="ui-stack" [formGroup]="filterForm" (ngSubmit)="applyFilters()">
+    <ui-form-field controlId="orders-filter-status" label="Statut">
+      <select uiInput formControlName="status">
+        <option value="">Tous les statuts</option>
+        @for (status of statuses; track status) { <option [value]="status">{{ statusLabel(status).label }}</option> }
+      </select>
+    </ui-form-field>
+    <ui-form-field controlId="orders-filter-priority" label="Priorité">
+      <select uiInput formControlName="priority">
+        <option value="">Toutes les priorités</option>
+        @for (priority of priorities; track priority) { <option [value]="priority">{{ priorityLabel[priority] }}</option> }
+      </select>
+    </ui-form-field>
+    <ui-form-field controlId="orders-filter-from" label="Livraison prévue à partir du">
+      <input uiDateInput type="date" formControlName="plannedFrom" />
+    </ui-form-field>
+    <ui-form-field controlId="orders-filter-to" label="Livraison prévue jusqu’au"
+      [error]="invalidPeriod() ? 'La date de fin doit suivre la date de début.' : undefined">
+      <input uiDateInput type="date" formControlName="plannedTo" />
+    </ui-form-field>
+    <div class="ui-cluster mt-2">
+      <button uiButton variant="outline" (click)="resetFilters()">Réinitialiser</button>
+      <button uiButton variant="primary" type="submit">Appliquer les filtres</button>
+    </div>
+  </form>
+</ui-drawer>

@@ -3,15 +3,19 @@ import { apiParams } from '../http/api-params';
 import { ApiService } from '../http/api.service';
 import type {
   CreateOrderRequest, DeliveryProof, DeliveryProofRequest, Incident, IncidentRequest,
-  Order, OrderStatus, Page, PageQuery, UpdateOrderRequest,
+  Order, OrderListRequest, OrderSummary, Page, UpdateOrderRequest,
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
 export class OrdersApi {
   private readonly api = inject(ApiService);
 
-  list(query: PageQuery & { status?: OrderStatus; zone?: string } = {}) {
+  list(query: OrderListRequest = {}) {
     return this.api.get<Page<Order>>('/orders', apiParams({ ...query }));
+  }
+
+  summary() {
+    return this.api.get<OrderSummary>('/orders/summary');
   }
 
   get(id: number) {

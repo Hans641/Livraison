@@ -42,6 +42,7 @@ export function navigationForRole(role: Role | undefined) {
 export interface Breadcrumb {
   label: string;
   path?: string;
+  queryParams?: Record<string, string | number | undefined>;
 }
 
 export function breadcrumbsFor(title: string, section?: NavigationId): readonly Breadcrumb[] {

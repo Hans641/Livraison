@@ -19,7 +19,7 @@ export interface MenuItem {
     <button uiButton [variant]="triggerContent() ? 'ghost' : iconOnly() ? 'icon' : 'outline'" size="small"
       [class]="triggerClass()" [icon]="hideTriggerIcon() ? undefined : iconOnly() ? more : triggerIcon()"
       [label]="iconOnly() || triggerContent() ? label() : undefined"
-      iconPosition="end" [cdkMenuTriggerFor]="menu">
+      iconPosition="end" [disabled]="disabled()" [loading]="loading()" [cdkMenuTriggerFor]="menu">
       @if (triggerContent(); as content) { <ng-container [ngTemplateOutlet]="content" /> }
       @else if (!iconOnly()) { {{ label() }} }
     </button>
@@ -41,6 +41,8 @@ export class DropdownMenu {
   readonly label = input('Actions');
   readonly triggerIcon = input<LucideIconData>(ChevronDown);
   readonly iconOnly = input(false);
+  readonly disabled = input(false);
+  readonly loading = input(false);
   readonly triggerContent = input<TemplateRef<unknown>>();
   readonly triggerClass = input('');
   readonly hideTriggerIcon = input(false);

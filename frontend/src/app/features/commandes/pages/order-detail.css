@@ -1,0 +1,15 @@
+.order-detail { display: grid; gap: var(--space-4); min-width: 0; }
+.order-back { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2rem; }
+.order-back:hover { color: var(--color-primary-ink); text-decoration: underline; }
+.order-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.order-section { min-width: 0; padding: var(--space-4); }
+.order-section dl { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.order-section dt { color: var(--color-text-secondary); font-size: var(--type-caption); }
+.order-section dd { margin: 0; overflow-wrap: anywhere; }
+.order-amount { margin-top: var(--space-3); font-size: var(--type-stat); font-weight: 600; }
+.order-events { margin-top: var(--space-3); }
+.order-events li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); padding-block: var(--space-2); }
+.order-events li + li { border-block-start: 1px solid var(--color-border-light); }
+@media (max-width: 700px) {
+  .order-sections { grid-template-columns: minmax(0, 1fr); }
+}

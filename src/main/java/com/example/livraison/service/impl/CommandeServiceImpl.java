@@ -20,13 +20,13 @@ import com.example.livraison.repository.CommandeRepository;
 import com.example.livraison.repository.LivreurRepository;
 import com.example.livraison.repository.PreuveLivraisonRepository;
 import com.example.livraison.service.CommandeService;
+import com.example.livraison.service.OrderQueryService;
 import com.example.livraison.util.CodeGenerator;
 import com.example.livraison.util.PrixCalculator;
 import com.example.livraison.util.ScoreCalculator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +47,7 @@ public class CommandeServiceImpl implements CommandeService {
             StatutCommande.ASSIGNEE, StatutCommande.PRISE_EN_CHARGE, StatutCommande.EN_TRANSIT);
 
     private final CommandeRepository commandeRepository;
+    private final OrderQueryService orderQueries;
     private final ClientRepository clientRepository;
     private final LivreurRepository livreurRepository;
     private final PreuveLivraisonRepository preuveLivraisonRepository;
@@ -113,16 +114,7 @@ public class CommandeServiceImpl implements CommandeService {
 
     @Override
     public Page<CommandeResponse> lister(StatutCommande statut, String zone, Pageable pageable) {
-        Specification<Commande> spec = (root, query, cb) -> cb.conjunction();
-        if (statut != null) {
-            Specification<Commande> byStatut = (root, query, cb) -> cb.equal(root.get("statut"), statut);
-            spec = spec.and(byStatut);
-        }
-        if (zone != null && !zone.isBlank()) {
-            Specification<Commande> byZone = (root, query, cb) -> cb.equal(cb.lower(root.get("zone")), zone.toLowerCase());
-            spec = spec.and(byZone);
-        }
-        return commandeRepository.findAll(spec, pageable).map(commandeMapper::toResponse);
+        return orderQueries.list(statut, zone, null, null, null, null, pageable);
     }
 
     @Override

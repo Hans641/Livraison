@@ -3,6 +3,7 @@ package com.example.livraison.controller.rest;
 import com.example.livraison.dto.request.AssignRequest;
 import com.example.livraison.dto.request.CreateCommandeRequest;
 import com.example.livraison.dto.request.IncidentRequest;
+import com.example.livraison.dto.request.OrderEstimateRequest;
 import com.example.livraison.dto.request.PreuveLivraisonRequest;
 import com.example.livraison.dto.request.UpdateCommandeRequest;
 import com.example.livraison.dto.response.CommandeResponse;
@@ -16,6 +17,7 @@ import com.example.livraison.security.AccessPolicy;
 import com.example.livraison.service.CommandeService;
 import com.example.livraison.service.IncidentService;
 import com.example.livraison.service.OrderQueryService;
+import com.example.livraison.util.PrixCalculator;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -47,6 +49,15 @@ public class CommandeRestController {
     private final CommandeService commandeService;
     private final IncidentService incidentService;
     private final OrderQueryService orderQueries;
+    private final PrixCalculator prixCalculator;
+
+    public record EstimateResponse(double estimation) {}
+
+    @PostMapping("/estimate")
+    public EstimateResponse estimate(@Valid @RequestBody OrderEstimateRequest request) {
+        return new EstimateResponse(prixCalculator.calculer(
+                request.distance(), request.poids(), request.volume(), request.priorite()));
+    }
 
     @PostMapping
     public ResponseEntity<CommandeResponse> creer(@Valid @RequestBody CreateCommandeRequest req) {

@@ -1,4 +1,4 @@
-import type { Route, Routes } from '@angular/router';
+import type { CanDeactivateFn, Route, Routes } from '@angular/router';
 import type { Role } from '../models/api.models';
 import { allows, type Permission } from '../permissions/permissions';
 import { navigation, type NavigationId } from './navigation';
@@ -13,10 +13,22 @@ function pending(section: NavigationId, suffix = '', title?: string, permission?
   };
 }
 
+const leaveOrderEditor: CanDeactivateFn<import('../../features/commandes/pages/order-editor-page').OrderEditorPage> =
+  (component, _route, _state, next) => component.mayLeave(next.url);
+
+function editor(suffix: string, title: string, permission: Permission): Route {
+  return {
+    ...pending('orders', suffix, title, permission),
+    loadComponent: () => import('../../features/commandes/pages/order-editor-page').then(m => m.OrderEditorPage),
+    canDeactivate: [leaveOrderEditor],
+    runGuardsAndResolvers: 'pathParamsChange',
+  };
+}
+
 export const workspaceRoutes: Routes = [
   pending('overview'),
-  pending('orders', '/nouvelle', 'Nouvelle commande', 'orders.create'),
-  pending('orders', '/:id/modifier', 'Modifier la commande', 'orders.update'),
+  editor('/nouvelle', 'Nouvelle commande', 'orders.create'),
+  editor('/:id/modifier', 'Modifier la commande', 'orders.update'),
   { ...pending('orders', '/:id', 'Détail de la commande'),
     loadComponent: () => import('../../features/commandes/pages/order-detail').then(m => m.OrderDetail) },
   { ...pending('orders'),

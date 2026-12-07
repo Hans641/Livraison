@@ -1,0 +1,68 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate class="editor">
+  <div class="fields ui-stack">
+    <fieldset [disabled]="busy()" class="ui-stack">
+      <section class="surface editor-card ui-stack" aria-labelledby="editor-client">
+        <h2 id="editor-client" class="ui-section-title">Client</h2>
+        @if (order(); as existing) {
+          <p>{{ existing.nomClient }}</p>
+          <p class="ui-caption">Le client reste associé à la commande.</p>
+        } @else if (clients()) {
+          <app-client-selector [selected]="client()" [disabled]="busy()" [error]="error('clientId')" (selectedChange)="selectClient($event)" />
+        }
+      </section>
+
+      <section class="surface editor-card ui-stack" aria-labelledby="editor-delivery">
+        <h2 id="editor-delivery" class="ui-section-title">Livraison</h2>
+        <div class="field-grid">
+          <ui-form-field controlId="order-adresseEnlevement" label="Adresse d’enlèvement" [required]="true" [error]="error('adresseEnlevement')">
+            <input uiInput formControlName="adresseEnlevement" required maxlength="255" />
+          </ui-form-field>
+          <ui-form-field controlId="order-adresseLivraison" label="Adresse de livraison" [required]="true" [error]="error('adresseLivraison')">
+            <input uiInput formControlName="adresseLivraison" required maxlength="255" />
+          </ui-form-field>
+          <ui-form-field controlId="order-zone" label="Zone de livraison" [required]="true" [error]="error('zone')">
+            <input uiInput formControlName="zone" required maxlength="255" />
+          </ui-form-field>
+          <ui-form-field controlId="order-distance" label="Distance (km)" [required]="true" [error]="error('distance')">
+            <input uiInput type="number" step="any" inputmode="decimal" formControlName="distance" required />
+          </ui-form-field>
+          <ui-form-field controlId="order-datePrevue" label="Date et heure prévues" [required]="true" [error]="error('datePrevue')">
+            <input uiInput type="datetime-local" formControlName="datePrevue" required />
+          </ui-form-field>
+          <ui-form-field controlId="order-priorite" label="Priorité" [required]="true" [error]="error('priorite')">
+            <select uiInput formControlName="priorite" required>
+              @for (priority of prioritiesList; track priority) { <option [value]="priority">{{ priorities[priority] }}</option> }
+            </select>
+          </ui-form-field>
+        </div>
+      </section>
+
+      <section class="surface editor-card ui-stack" aria-labelledby="editor-parcel">
+        <h2 id="editor-parcel" class="ui-section-title">Colis</h2>
+        <div class="field-grid">
+          <ui-form-field controlId="order-poids" label="Poids (kg)" [required]="true" [error]="error('poids')">
+            <input uiInput type="number" step="any" inputmode="decimal" formControlName="poids" required />
+          </ui-form-field>
+          <ui-form-field controlId="order-volume" label="Volume (m³)" [required]="true" [error]="error('volume')">
+            <input uiInput type="number" step="any" inputmode="decimal" formControlName="volume" required />
+          </ui-form-field>
+        </div>
+      </section>
+    </fieldset>
+
+    @if (failure(); as problem) {
+      <div tabindex="-1" data-save-error>
+        <ui-alert tone="danger" title="Enregistrement impossible">{{ problem.message }}</ui-alert>
+      </div>
+    }
+    <div class="ui-cluster editor-actions">
+      <button uiButton variant="outline" [disabled]="busy()" (click)="cancel.emit()">Annuler</button>
+      <button uiButton variant="primary" type="submit" [loading]="busy()" [disabled]="!!order() && !changed()"
+        [icon]="order() ? saveIcon : createIcon">{{ order() ? 'Enregistrer les modifications' : 'Créer la commande' }}</button>
+    </div>
+  </div>
+
+  <app-order-recap class="surface editor-recap" [value]="value()"
+    [client]="order()?.nomClient ?? client()?.nom" [financial]="finance()" [previousPrice]="order()?.prix"
+    [estimate]="estimate()" (retry)="retryEstimate()" />
+</form>

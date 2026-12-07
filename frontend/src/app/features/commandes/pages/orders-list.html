@@ -1,7 +1,14 @@
 <div class="orders-page">
   <app-page-heading title="Commandes" description="Consultez vos commandes et suivez leur avancement.">
-    <button page-actions uiButton variant="outline" [icon]="refreshIcon" [loading]="results().loading"
-      (click)="refresh()">Actualiser</button>
+    <div page-actions class="ui-cluster">
+      <button uiButton variant="outline" [icon]="refreshIcon" [loading]="results().loading"
+        (click)="refresh()">Actualiser</button>
+      @if (canCreate()) {
+        <a class="ui-button" data-variant="primary" routerLink="/commandes/nouvelle" [queryParams]="context()">
+          <lucide-icon [img]="createIcon" [size]="16" aria-hidden="true" /> Nouvelle commande
+        </a>
+      }
+    </div>
   </app-page-heading>
 
   <section aria-label="Statistiques des commandes" class="ui-stack">
@@ -57,7 +64,7 @@
     <ng-template #statusCell let-order><app-order-status [status]="order.statut" /></ng-template>
     <ng-template #actionCell let-order>
       <app-order-actions [order]="order" [compact]="true" [includeDetails]="true"
-        (detailsRequested)="openDetails(order.id)" (changed)="refresh()" />
+        (detailsRequested)="openDetails(order.id)" (editRequested)="editOrder(order.id)" (changed)="refresh()" />
     </ng-template>
 
     @let state = results();

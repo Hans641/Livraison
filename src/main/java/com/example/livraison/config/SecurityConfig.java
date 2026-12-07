@@ -79,7 +79,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/orders/{id}/assign", "/api/orders/{id}/pickup",
                                 "/api/orders/{id}/start", "/api/orders/{id}/deliver", "/api/orders/{id}/cancel",
                                 "/api/orders/{id}/incidents").hasAnyRole(OPERATIONS)
-                        .requestMatchers(HttpMethod.POST, "/api/orders", "/api/orders/{id}/fail",
+                        .requestMatchers(HttpMethod.POST, "/api/orders", "/api/orders/estimate", "/api/orders/{id}/fail",
                                 "/api/orders/{id}/return", "/api/clients", "/api/deliverers").hasAnyRole(MANAGEMENT)
                         .requestMatchers(HttpMethod.PUT, "/api/orders/{id}", "/api/clients/{id}",
                                 "/api/deliverers/{id}", "/api/incidents/{id}/resolve").hasAnyRole(MANAGEMENT)

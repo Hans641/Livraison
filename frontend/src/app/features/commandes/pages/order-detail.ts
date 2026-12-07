@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChevronLeft } from 'lucide-angular';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { ApiError } from '../../../core/http/api-error';
@@ -23,6 +23,7 @@ import { formatAmount, formatDate, listParams, parseOrdersQuery, priorities } fr
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrderDetail {
+  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(OrdersApi);
   private readonly permissions = inject(PermissionService);
@@ -56,6 +57,10 @@ export class OrderDetail {
       { label: 'Livraison confirmée', date: order.dateLivraisonEffective },
     ].filter(event => event.date != null);
   });
+
+  protected editOrder(id: number): void {
+    void this.router.navigate(['/commandes', id, 'modifier'], { queryParams: this.back() });
+  }
 
   protected refresh(): void { this.changes.next(this.changes.value + 1); }
 }

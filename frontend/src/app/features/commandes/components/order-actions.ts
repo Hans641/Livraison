@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Eye } from 'lucide-angular';
+import { Eye, Pencil } from 'lucide-angular';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiError } from '../../../core/http/api-error';
 import type { DeliveryProof, Order } from '../../../core/models/api.models';
@@ -12,6 +12,7 @@ import { ConfirmDialog } from '../../../shared/components/ui/overlays/confirm-di
 import { DropdownMenu, type MenuItem } from '../../../shared/components/ui/overlays/dropdown-menu';
 import { Modal } from '../../../shared/components/ui/overlays/modal';
 import { ToastService } from '../../../shared/components/ui/overlays/toast';
+import { editableOrder } from '../order-form-model';
 import { actionDefinitions, availableActions, type OrderAction } from './order-action-policy';
 
 @Component({
@@ -51,6 +52,7 @@ export class OrderActions {
   readonly order = input.required<Order>();
   readonly compact = input(false);
   readonly includeDetails = input(false);
+  readonly editRequested = output<void>();
   readonly detailsRequested = output<void>();
   readonly changed = output<void>();
   protected readonly busy = signal(false);
@@ -59,8 +61,10 @@ export class OrderActions {
     comment: new FormControl('', { nonNullable: true }),
   });
   protected readonly allowed = computed(() => availableActions(this.order().statut, permission => this.permissions.can(permission)));
+  protected readonly canEdit = computed(() => editableOrder(this.order().statut) && this.permissions.can('orders.update'));
   protected readonly items = computed<readonly MenuItem[]>(() => [
     ...(this.includeDetails() ? [{ id: 'details', label: 'Consulter les détails', icon: Eye }] : []),
+    ...(this.canEdit() ? [{ id: 'edit', label: 'Modifier la commande', icon: Pencil }] : []),
     ...this.allowed().map(id => ({ id, ...actionDefinitions[id] })),
   ]);
   protected readonly actionLabel = computed(() => {
@@ -72,6 +76,10 @@ export class OrderActions {
     if (this.busy()) return;
     if (id === 'details') {
       this.detailsRequested.emit();
+      return;
+    }
+    if (id === 'edit' && this.canEdit()) {
+      this.editRequested.emit();
       return;
     }
     const action = this.allowed().find(candidate => candidate === id);

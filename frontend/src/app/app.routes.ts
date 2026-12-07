@@ -1,4 +1,5 @@
 import type { Route, Routes } from '@angular/router';
+import { developmentRoutes } from './development.routes';
 import { sessionGuard } from './core/guards/session.guard';
 import type { Role } from './core/models/api.models';
 import { managementRoles } from './core/permissions/management';
@@ -28,6 +29,7 @@ const workspaceRoutes: Routes = [
 ];
 
 export const routes: Routes = [
+  ...developmentRoutes,
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
     path: 'connexion',

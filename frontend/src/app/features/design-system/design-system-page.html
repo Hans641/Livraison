@@ -1,0 +1,217 @@
+<header class="catalog-top">
+  <div class="catalog-top-inner">
+    <a href="design-system#catalogue" class="catalog-brand">
+      <span class="catalog-mark"><lucide-icon [img]="icons.Truck" [size]="18" aria-hidden="true" /></span>
+      Livraison
+    </a>
+    <nav aria-label="Sections du catalogue">
+      <a href="design-system#fondations">Fondations</a><a href="design-system#composants">Composants</a><a href="design-system#interactions">Interactions</a>
+    </nav>
+  </div>
+</header>
+
+<main id="catalogue" class="catalog">
+  <header class="catalog-intro">
+    <h1 class="ui-title">Design system</h1>
+    <p class="ui-secondary">Fondations et composants de Livraison. Les données de ce catalogue sont fictives.</p>
+  </header>
+
+  <div class="catalog-board surface" id="fondations">
+    <section class="catalog-section palette-section" aria-labelledby="palette-title">
+      <h2 id="palette-title" class="ui-section-title">Palette chromatique</h2>
+      <ul class="palette">
+        @for (swatch of palette; track swatch.variable) {
+          <li>
+            <div class="swatch" [style.background]="'var(' + swatch.variable + ')'" aria-hidden="true"></div>
+            <strong class="ui-numeric">{{ swatch.hex }}</strong>
+            <span>{{ swatch.label }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="catalog-section typography-section" aria-labelledby="type-title">
+      <h2 id="type-title" class="ui-section-title">Typographie</h2>
+      <div class="type-sample">
+        <p class="ui-title sample-title">Gestion des commandes</p>
+        <p class="ui-section-title sample-title">Livraisons récentes</p>
+        <p class="ui-secondary">Consultez et gérez vos opérations de livraison.</p>
+      </div>
+      <p class="ui-caption">Geist / Inter</p>
+    </section>
+
+    <section id="composants" class="catalog-section" aria-labelledby="buttons-title">
+      <h2 id="buttons-title" class="ui-section-title">Boutons</h2>
+      <div class="ui-cluster">
+        <button uiButton variant="primary" [icon]="icons.Plus" (click)="preview.open()">Nouvelle commande</button>
+        <button uiButton variant="outline" [icon]="icons.Filter" (click)="filters.open()">Filtrer</button>
+        <button uiButton variant="outline" [icon]="icons.ArrowDownUp" (click)="applySort({ key: 'price', direction: sort()?.direction === 'asc' ? 'desc' : 'asc' }); showToast('Tri appliqué')">Trier</button>
+        <button uiButton variant="danger" (click)="confirm.open()">Supprimer</button>
+      </div>
+      <div class="ui-cluster">
+        <button uiButton size="small" (click)="showToast('Action secondaire')">Secondaire</button>
+        <button uiButton variant="ghost" (click)="showToast()">Discret</button>
+        <button uiButton variant="icon" [icon]="icons.Bell" label="Afficher une notification" (click)="showToast('Notification de test')"></button>
+        <button uiButton size="large" [loading]="loadingButton()" (click)="simulateLoading()">Chargement</button>
+        <button uiButton [disabled]="true">Désactivé</button>
+      </div>
+    </section>
+
+    <section class="catalog-section" aria-labelledby="status-title">
+      <h2 id="status-title" class="ui-section-title">Badges de statut</h2>
+      <div class="ui-cluster">
+        @for (badge of orders; track badge.label) { <ui-status-badge [label]="badge.label" [tone]="badge.tone" /> }
+      </div>
+      <div class="ui-cluster">
+        @for (badge of deliverers; track badge.label) { <ui-status-badge [label]="badge.label" [tone]="badge.tone" /> }
+      </div>
+    </section>
+
+    <section class="catalog-section section-wide" aria-labelledby="spacing-title">
+      <h2 id="spacing-title" class="ui-section-title">Espacements</h2>
+      <ul class="spacing">
+        @for (space of spacing; track space) { <li><span [style.width.px]="space"></span><span class="ui-caption ui-numeric">{{ space }} px</span></li> }
+      </ul>
+    </section>
+  </div>
+
+  <section class="catalog-block" aria-labelledby="statistics-title">
+    <h2 id="statistics-title" class="ui-section-title">Cartes statistiques</h2>
+    <div class="stat-grid">
+      <ui-stat-card label="Commandes" value="128" [icon]="icons.Package"
+        [trend]="{label: '+8 %', direction: 'up', sentiment: 'neutral'}" description="Volume de la semaine" />
+      <ui-stat-card label="Livrées" value="104" [icon]="icons.CircleCheck"
+        [trend]="{label: '+12 %', direction: 'up', sentiment: 'favorable'}" description="Par rapport à la semaine précédente" />
+      <ui-stat-card label="Retards" value="06" [icon]="icons.CircleAlert"
+        [trend]="{label: '+2', direction: 'up', sentiment: 'unfavorable'}" description="Hausse défavorable" />
+      <ui-stat-card label="Distance" [icon]="icons.Route" description="Valeur indisponible" />
+    </div>
+  </section>
+
+  <section class="catalog-block surface table-demo" aria-labelledby="table-title">
+    <div class="catalog-section">
+      <header class="table-heading"><h2 id="table-title" class="ui-section-title">Tableau et filtres</h2>
+        <label class="ui-caption table-state-select">État du tableau
+          <select class="ui-control" #tableState [value]="view()" (change)="setView(tableState.value)">
+            <option value="rows">Résultats</option><option value="loading">Chargement</option>
+            <option value="empty">Vide</option><option value="error">Erreur</option>
+          </select>
+        </label>
+      </header>
+      <ui-filter-bar>
+        <div filter-tabs class="ui-cluster" role="group" aria-label="Filtrer par statut">
+          <button uiButton size="small" [variant]="status() === null ? 'secondary' : 'ghost'" [attr.aria-pressed]="status() === null" (click)="applyStatus(null)">Toutes</button>
+          <button uiButton size="small" [variant]="status() === 'EN_TRANSIT' ? 'secondary' : 'ghost'" [attr.aria-pressed]="status() === 'EN_TRANSIT'" (click)="applyStatus('EN_TRANSIT')">En transit</button>
+          <button uiButton size="small" [variant]="status() === 'LIVREE' ? 'secondary' : 'ghost'" [attr.aria-pressed]="status() === 'LIVREE'" (click)="applyStatus('LIVREE')">Livrées</button>
+        </div>
+        <ui-search filter-search class="table-search">
+          <input uiSearchInput type="search" aria-label="Rechercher dans les exemples" placeholder="Rechercher une référence"
+            [formControl]="search" (input)="applyQuery(searchInput.value)" #searchInput />
+        </ui-search>
+        <div filter-controls class="ui-cluster">
+          <button uiButton size="small" variant="outline" [icon]="icons.Filter" (click)="filters.open()">Filtrer</button>
+          <ui-dropdown-menu label="Trier" [triggerIcon]="icons.ArrowDownUp" [items]="sortMenu" (selected)="applySort({key: $event, direction: 'asc'})" />
+        </div>
+        <button filter-action uiButton size="small" variant="primary" [icon]="icons.Plus" (click)="preview.open()">Ajouter</button>
+        @if (status(); as current) { <ui-status-badge filter-active [label]="orderBadges[current].label" [tone]="orderBadges[current].tone" /> }
+        @if (query()) { <ui-status-badge filter-active [label]="query()" /> }
+        @if (status() || query() || sort()) { <button filter-reset uiButton size="small" variant="ghost" (click)="resetFilters()">Réinitialiser</button> }
+      </ui-filter-bar>
+      <ng-template #badgeCell let-row>
+        @let badge = badgeFor(row);
+        <ui-status-badge [label]="badge.label" [tone]="badge.tone" />
+      </ng-template>
+      <ng-template #actionCell let-row>
+        <ui-dropdown-menu [label]="'Actions pour ' + row.id" [iconOnly]="true" [items]="rowMenu"
+          (selected)="copyExample(row.id)" />
+      </ng-template>
+      <ui-data-table label="Commandes fictives" [columns]="columns()" [rows]="rows()" [rowKey]="keyOf"
+        [sort]="sort()" [selected]="selected()" [selectable]="true" [sticky]="true"
+        [loading]="view() === 'loading'" [error]="view() === 'error' ? 'Les exemples sont indisponibles.' : null"
+        (sortChange)="applySort($event)" (selectionChange)="selected.set($event)" (retry)="view.set('rows')" />
+      <ui-pagination [pageIndex]="page()" [pageSize]="size()" [totalItems]="view() === 'empty' ? 0 : filtered().length"
+        [pageSizes]="[5, 10, 20]" [disabled]="view() !== 'rows'" (pageChange)="page.set($event)" (pageSizeChange)="applySize($event)" />
+    </div>
+  </section>
+
+  <section class="catalog-block surface" aria-labelledby="forms-title">
+    <div class="catalog-section">
+      <h2 id="forms-title" class="ui-section-title">Champs de formulaire</h2>
+      <form class="form-grid" (submit)="$event.preventDefault(); email.markAsTouched()">
+        <ui-form-field controlId="example-email" label="Adresse e-mail" description="Exemple de validation sur un champ obligatoire."
+          [required]="true" [error]="email.touched && email.invalid ? 'Saisissez une adresse e-mail valide.' : undefined">
+          <input uiInput type="email" autocomplete="off" [formControl]="email" placeholder="contact@exemple.test" required />
+        </ui-form-field>
+        <ui-form-field controlId="example-password" label="Mot de passe">
+          <ui-password [control]="password">
+            <input uiPasswordInput type="password" #password="uiControl" placeholder="Saisir un mot de passe" autocomplete="new-password" />
+          </ui-password>
+        </ui-form-field>
+        <ui-form-field controlId="example-date" label="Date"><input uiDateInput type="date" /></ui-form-field>
+        <ui-form-field controlId="example-zone" label="Zone"><select uiInput><option>Centre</option><option>Nord</option><option>Sud</option></select></ui-form-field>
+        <ui-form-field controlId="example-disabled" label="Lecture seule"><input uiInput [formControl]="disabledField" /></ui-form-field>
+        <ui-form-field class="form-span" controlId="example-note" label="Note"><textarea uiInput placeholder="Saisir une note"></textarea></ui-form-field>
+        <div class="form-options">
+          <ui-form-field controlId="example-check" label="Inclure le suivi"><input uiCheckbox type="checkbox" [formControl]="consent" /></ui-form-field>
+          <ui-form-field controlId="example-switch" label="Notifications"><input uiSwitch type="checkbox" [formControl]="notifications" /></ui-form-field>
+          <fieldset><legend class="ui-caption">Type d’envoi</legend>
+            <ui-form-field controlId="example-radio-standard" label="Standard"><input uiRadio type="radio" name="example-method" value="standard" [formControl]="method" /></ui-form-field>
+            <ui-form-field controlId="example-radio-express" label="Express"><input uiRadio type="radio" name="example-method" value="express" [formControl]="method" /></ui-form-field>
+          </fieldset>
+        </div>
+        <div><button uiButton variant="outline" type="submit">Vérifier le formulaire</button></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="interactions" class="catalog-block surface" aria-labelledby="interaction-title">
+    <div class="catalog-section">
+      <h2 id="interaction-title" class="ui-section-title">Interactions</h2>
+      <div class="ui-cluster">
+        <ui-dropdown-menu [items]="menu" (selected)="$event === 'delete' ? confirm.open() : $event === 'copy' ? copyExample() : filters.open()" />
+        <button uiButton variant="outline" (click)="preview.open()">Ouvrir la modale</button>
+        <button uiButton variant="outline" (click)="filters.open()">Ouvrir le panneau</button>
+        <ui-tooltip tooltipId="demo-tooltip" text="Informations complémentaires" [icon]="symbols.info">Infobulle</ui-tooltip>
+        <button uiButton variant="outline" (click)="showToast('Notification de test')">Afficher une notification</button>
+      </div>
+      <ng-template #about><p class="ui-secondary tab-content">Les onglets se parcourent aussi avec les flèches, Début et Fin.</p></ng-template>
+      <ng-template #activity><p class="ui-secondary tab-content">Aucune activité dans ce catalogue.</p></ng-template>
+      <ui-tabs groupId="catalogue-tabs" label="Exemple d’onglets" [items]="[{id:'description', label:'Description', panel:about}, {id:'activity', label:'Activité', panel:activity}]"
+        [activeId]="tab()" (activeIdChange)="tab.set($event)" />
+    </div>
+  </section>
+
+  <section class="catalog-block" aria-labelledby="feedback-title">
+    <h2 id="feedback-title" class="ui-section-title">États et notifications</h2>
+    <div class="feedback-grid">
+      <div class="catalog-section surface">
+        <ui-alert title="Information">Un message peut préciser la suite à donner.</ui-alert>
+        <ui-alert title="Succès" tone="success">L’action de démonstration a réussi.</ui-alert>
+        <ui-alert title="Avertissement" tone="warning">Une vérification est nécessaire.</ui-alert>
+        <ui-alert title="Erreur" tone="danger">L’action de démonstration a échoué.</ui-alert>
+      </div>
+      <div class="catalog-section surface">
+        <div class="ui-cluster"><ui-spinner size="small" /><ui-spinner /><ui-spinner size="large" /> <span class="ui-caption">Indicateurs de chargement</span></div>
+        @for (kind of skeletons; track kind) { <ui-skeleton [kind]="kind" /> }
+      </div>
+      <div class="surface"><ui-empty-state title="Aucun résultat" description="Essayez d’ajuster les critères."><button uiButton variant="outline" (click)="resetFilters(); showToast('Filtres réinitialisés')">Réinitialiser</button></ui-empty-state></div>
+      <div class="surface"><ui-error-state [retryable]="true" (retry)="showToast('Nouvelle tentative')" /></div>
+    </div>
+  </section>
+</main>
+
+<ui-modal #preview title="Aperçu de commande">
+  <p class="ui-secondary">Ce dialogue présente le composant sans créer de commande.</p>
+  <div dialog-actions><button uiButton variant="primary" (click)="preview.close()">Terminer</button></div>
+</ui-modal>
+<ui-drawer #filters title="Filtres">
+  <p class="ui-secondary">Les choix s’appliquent au tableau de démonstration.</p>
+  <div class="ui-cluster drawer-actions">
+    <button uiButton variant="outline" (click)="applyStatus(null); filters.close()">Toutes</button>
+    <button uiButton variant="outline" (click)="applyStatus('EN_TRANSIT'); filters.close()">En transit</button>
+    <button uiButton variant="outline" (click)="applyStatus('LIVREE'); filters.close()">Livrées</button>
+  </div>
+</ui-drawer>
+<ui-confirm-dialog #confirm title="Retirer cet exemple ?" description="Cette action confirme uniquement le comportement du dialogue."
+  actionLabel="Confirmer" (closed)="$event && showToast('Confirmation reçue')" />
+<ui-toasts />

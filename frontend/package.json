@@ -9,14 +9,18 @@
     "start": "ng serve",
     "build": "ng build",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:ui": "node scripts/design-system.browser.mjs"
   },
   "dependencies": {
+    "@angular/cdk": "21.2.14",
     "@angular/common": "21.2.27",
     "@angular/compiler": "21.2.27",
     "@angular/core": "21.2.27",
+    "@angular/forms": "21.2.27",
     "@angular/platform-browser": "21.2.27",
     "@angular/router": "21.2.27",
+    "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/inter": "5.3.1",
     "chart.js": "4.6.3",
     "lucide-angular": "1.0.0",
@@ -28,6 +32,8 @@
     "@angular/cli": "21.2.32",
     "@angular/compiler-cli": "21.2.27",
     "@tailwindcss/postcss": "4.3.5",
+    "axe-core": "4.14.1",
+    "playwright-core": "1.65.2",
     "postcss": "^8.5.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",

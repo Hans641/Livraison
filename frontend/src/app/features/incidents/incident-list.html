@@ -35,10 +35,11 @@
           @if (scope().delivererId) { · Livreur n° {{ scope().delivererId }} }
         </p>
       }
-      <ui-filter-bar>
+      <ui-filter-bar disclosureId="filtres-incidents">
+        <ui-search filter-search><input uiSearchInput type="search" [formControl]="reference" aria-label="Rechercher par référence"
+          placeholder="Incident ou commande" maxlength="120" /></ui-search>
         <form filter-controls class="ui-cluster incident-filters" [formGroup]="filters" (ngSubmit)="apply()">
-          <ui-search><input uiSearchInput type="search" [formControl]="reference" aria-label="Rechercher par référence"
-            placeholder="Incident ou commande" maxlength="120" /></ui-search>
+
           <ui-form-field controlId="incident-filter-type" label="Catégorie">
             <select uiInput formControlName="type"><option value="">Toutes</option>
               @for (type of types; track type) { <option [value]="type">{{ labels[type] }}</option> }

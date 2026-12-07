@@ -51,13 +51,13 @@
               <p class="ui-caption">{{ periodText() || 'Commandes et livraisons par jour' }}</p></div>
           </header>
           @if (stats) { <app-dashboard-chart mode="activity" [activity]="stats" /> }
-          @else { <ui-skeleton kind="form" label="Chargement de l’activité" /> }
+          @else { <ui-skeleton kind="chart" label="Chargement de l’activité" /> }
         </section>
         <section class="surface dashboard-pad ui-stack">
           <header><h2 class="ui-section-title">Répartition par statut</h2>
             <p class="ui-caption">Statuts actuels des commandes créées sur la période.</p></header>
           @if (stats) { <app-dashboard-chart mode="status" [activity]="stats" /> }
-          @else { <ui-skeleton kind="form" label="Chargement des statuts" /> }
+          @else { <ui-skeleton kind="chart" label="Chargement des statuts" /> }
         </section>
       </div>
     }

@@ -21,13 +21,13 @@ export class Spinner {
   template: `
     <div class="ui-skeleton-group" [attr.data-kind]="kind()" aria-hidden="true">
       <span class="ui-skeleton"></span><span class="ui-skeleton"></span><span class="ui-skeleton"></span>
-      @if (kind() === 'table' || kind() === 'form') { <span class="ui-skeleton"></span> }
+      @if (kind() === 'table' || kind() === 'form' || kind() === 'chart') { <span class="ui-skeleton"></span> }
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Skeleton {
-  readonly kind = input<'text' | 'stat' | 'table' | 'form'>('text');
+  readonly kind = input<'text' | 'stat' | 'table' | 'form' | 'chart'>('text');
   readonly label = input('Chargement');
 }
 

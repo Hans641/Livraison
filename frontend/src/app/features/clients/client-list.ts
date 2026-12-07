@@ -45,10 +45,11 @@ import { initials } from './client-view';
       <section class="surface client-table">
         <div class="client-card ui-stack">
           <h2 class="ui-section-title">Répertoire clients</h2>
-          <ui-filter-bar>
+          <ui-filter-bar disclosureId="filtres-clients">
+            <ui-search filter-search><input uiSearchInput type="search" aria-label="Rechercher un client"
+              placeholder="Nom, téléphone ou e-mail" maxlength="255" [formControl]="search" /></ui-search>
             <div filter-controls class="ui-cluster client-filters">
-              <ui-search><input uiSearchInput type="search" aria-label="Rechercher un client"
-                placeholder="Nom, téléphone ou e-mail" maxlength="255" [formControl]="search" /></ui-search>
+
               <ui-form-field controlId="client-orders-filter" label="Commandes">
                 <select uiInput [value]="filterValue(query().withOrders)" (change)="filter('withOrders', $event)">
                   <option value="">Tous</option><option value="true">Avec commandes</option><option value="false">Sans commande</option>

@@ -18,10 +18,20 @@ export type ButtonSize = 'small' | 'medium' | 'large';
     '[attr.aria-busy]': 'loading() ? "true" : null',
   },
   template: `
-    @if (loading()) { <ui-spinner size="small" [label]="null" /> }
-    @else if (icon() && iconPosition() === 'start') { <lucide-icon [img]="icon()" [size]="16" aria-hidden="true" /> }
+    @if (icon() && iconPosition() === 'start') {
+      <span class="ui-button-icon" aria-hidden="true">
+        @if (loading()) { <ui-spinner size="small" [label]="null" /> }
+        @else { <lucide-icon [img]="icon()" [size]="16" /> }
+      </span>
+    }
     <ng-content />
-    @if (!loading() && icon() && iconPosition() === 'end') { <lucide-icon [img]="icon()" [size]="16" aria-hidden="true" /> }
+    @if (icon() && iconPosition() === 'end') {
+      <span class="ui-button-icon" aria-hidden="true">
+        @if (loading()) { <ui-spinner size="small" [label]="null" /> }
+        @else { <lucide-icon [img]="icon()" [size]="16" /> }
+      </span>
+    }
+    @if (!icon() && loading()) { <span class="ui-button-progress" aria-hidden="true"></span> }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

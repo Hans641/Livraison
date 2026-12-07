@@ -18,10 +18,11 @@
   <section class="surface courier-table">
     <div class="courier-card ui-stack">
       <h2 class="ui-section-title">Équipe de livraison</h2>
-      <ui-filter-bar>
+      <ui-filter-bar disclosureId="filtres-livreurs">
+        <ui-search filter-search><input type="search" uiSearchInput aria-label="Rechercher un livreur par nom"
+          placeholder="Rechercher par nom" maxlength="100" [formControl]="search" /></ui-search>
         <form filter-controls class="ui-cluster" [formGroup]="filters" (ngSubmit)="apply()">
-          <ui-search><input type="search" uiSearchInput aria-label="Rechercher un livreur par nom"
-            placeholder="Rechercher par nom" maxlength="100" [formControl]="search" /></ui-search>
+
           <ui-form-field controlId="courier-filter-status" label="Disponibilité">
             <select uiInput formControlName="statut"><option value="">Tous les statuts</option>
               @for (status of statuses; track status) { <option [value]="status">{{ badges[status].label }}</option> }

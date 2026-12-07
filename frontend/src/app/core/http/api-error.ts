@@ -1,0 +1,39 @@
+import type { SpringApiError } from '../models/api.models';
+
+const messages: Partial<Record<number, string>> = {
+  0: 'Connexion au serveur indisponible.',
+  400: 'La requête est invalide.',
+  401: 'Une connexion est nécessaire.',
+  403: 'Vous n’avez pas accès à cette action.',
+  404: 'La ressource est introuvable.',
+  409: 'Cette action entre en conflit avec les données actuelles.',
+  422: 'Cette action ne respecte pas les règles métier.',
+};
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly details: readonly string[] = [],
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export function normalizeApiError(status: number, body: unknown): ApiError {
+  if (status >= 500) {
+    return new ApiError(status, 'Le serveur n’a pas pu traiter la requête.');
+  }
+
+  const payload = typeof body === 'object' && body !== null
+    ? body as Partial<Record<keyof SpringApiError, unknown>>
+    : undefined;
+  const message = payload?.message;
+  const details = payload?.details;
+  return new ApiError(
+    status,
+    typeof message === 'string' && message.trim() ? message : messages[status] ?? 'La requête a échoué.',
+    Array.isArray(details) ? details.filter((detail): detail is string => typeof detail === 'string') : [],
+  );
+}

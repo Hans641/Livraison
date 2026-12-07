@@ -97,15 +97,42 @@ try {
   await passwordField.fill(E2E_AUTH_PASSWORD);
   await submit().click();
   await heading('Vue d’ensemble');
-  const tokenBeforeLogout = (await page.context().cookies(cookieOrigin)).find(cookie => cookie.name === 'XSRF-TOKEN');
+  const beforeLogout = await page.context().cookies(cookieOrigin);
+  const tokenBeforeLogout = beforeLogout.find(cookie => cookie.name === 'XSRF-TOKEN');
+  const sessionBeforeLogout = beforeLogout.find(cookie => cookie.name === 'JSESSIONID');
+  assert.ok(sessionBeforeLogout, 'Une session authentifiée doit précéder la déconnexion.');
   await page.getByRole('button', { name: /Menu utilisateur/ }).click();
+  const logoutResponse = page.waitForResponse(response =>
+    response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/auth/logout');
   await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();
+  const loggedOut = await logoutResponse;
+  assert.equal(loggedOut.status(), 204);
+  const expirationHeaders = (await loggedOut.headersArray())
+    .filter(header => header.name.toLowerCase() === 'set-cookie')
+    .flatMap(header => header.value.split('\n'));
+  for (const name of ['JSESSIONID', 'XSRF-TOKEN']) {
+    const expired = expirationHeaders.some(value => {
+      const expires = value.match(/(?:^|;)\s*Expires=([^;]+)/i)?.[1];
+      return value.startsWith(name + '=') && (
+        /(?:^|;)\s*Max-Age=0(?:;|$)/i.test(value) || Boolean(expires && Date.parse(expires) < Date.now())
+      );
+    });
+    assert.ok(expired, 'Le serveur doit expirer le cookie ' + name + ' à la déconnexion.');
+  }
   await heading('Connexion');
-  assert.equal((await page.context().cookies(cookieOrigin)).some(cookie =>
-    cookie.name === 'JSESSIONID' || cookie.name === 'XSRF-TOKEN'), false);
-  assert.equal((await page.request.get(new URL('/api/auth/csrf', base).href)).status(), 204);
-  const tokenAfterLogout = (await page.context().cookies(cookieOrigin)).find(cookie => cookie.name === 'XSRF-TOKEN');
-  assert.ok(tokenBeforeLogout && tokenAfterLogout && tokenBeforeLogout.value !== tokenAfterLogout.value);
+  const sessionCheck = await browser.newContext();
+  try {
+    const profile = await sessionCheck.request.get(new URL('/api/auth/me', base).href, {
+      headers: { Cookie: 'JSESSIONID=' + sessionBeforeLogout.value },
+    });
+    assert.equal(profile.status(), 401, 'La session précédente doit être invalide côté serveur.');
+    assert.equal((await sessionCheck.request.get(new URL('/api/auth/csrf', base).href)).status(), 204);
+    const anonymousToken = (await sessionCheck.cookies(cookieOrigin)).find(cookie => cookie.name === 'XSRF-TOKEN');
+    assert.ok(tokenBeforeLogout && anonymousToken && tokenBeforeLogout.value !== anonymousToken.value,
+      'Le jeton anonyme doit différer du jeton de la session terminée.');
+  } finally {
+    await sessionCheck.close();
+  }
   await go('/commandes');
   await heading('Connexion');
   assert.equal((await page.request.get(new URL('/api/auth/me', base).href)).status(), 401);

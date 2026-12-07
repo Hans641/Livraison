@@ -92,7 +92,9 @@ TypeScript strict et build Angular de production réussis. Maven 3.9.16 a compil
 
 Le parcours Chromium Livreurs a vérifié la création, la protection contre le double clic, les filtres, la modification, la confirmation de disponibilité, l’abandon de saisie, l’attribution, la charge, l’historique après livraison, le refus de suppression et le contrôle des droits OPERATOR. La liste a été vérifiée de 390 à 1920 px sur les six largeurs demandées, sans débordement global. Axe n’a signalé aucune violation sur la liste inspectée.
 
-Les tests Spring utilisent H2 en mémoire. La suite de contrats vérifie la création, la validation, CSRF, la mise en pause, la compatibilité de l’attribution, les restrictions de suppression, les filtres, la charge, l’historique daté et la ponctualité.
+Le test de déconnexion Chromium vérifie la réponse effective de Spring, les en-têtes d’expiration sous les formes `Expires` et `Max-Age`, l’invalidation de l’ancien identifiant de session auprès du serveur et le renouvellement du jeton CSRF. Chromium conserve parfois un cookie dans son inventaire juste après la navigation. Le test vérifie la réponse 401 avec l’identifiant précédent, en plus de l’expiration ordonnée par le serveur. Les règles de déconnexion restent inchangées.
+
+La suite Maven finale passe ses 18 tests, dont les parcours navigateur. Les tests Spring utilisent H2 en mémoire. La suite de contrats vérifie la création, la validation, CSRF, la mise en pause, la compatibilité de l’attribution, les restrictions de suppression, les filtres, la charge, l’historique daté et la ponctualité.
 
 Les captures suivantes ne contiennent que des données de test.
 

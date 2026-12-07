@@ -75,6 +75,7 @@ class OrdersBrowserE2eTests {
         couriers.save(Livreur.builder().nom("Équipe Transit").telephone("0000000000").vehicule("Utilitaire")
                 .zoneActivite("Secteur Sud").statut(StatutLivreur.DISPONIBLE).capaciteMaximale(10.0).build());
         runBrowser("scripts/tracking.browser.mjs", password);
+        runBrowser("scripts/deliverers.browser.mjs", password);
     }
 
     private void runBrowser(String script, String password) throws Exception {

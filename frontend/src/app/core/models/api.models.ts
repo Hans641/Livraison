@@ -64,9 +64,25 @@ export interface DelivererRequest {
   capaciteMaximale: number;
 }
 
-export interface Deliverer extends DelivererRequest {
+export interface Deliverer extends Omit<DelivererRequest, "capaciteMaximale"> {
+  capaciteMaximale: number | null;
   id: number;
   chargeActuelle: number;
+}
+
+export interface DelivererSummary {
+  total: number;
+  available: number;
+  delivering: number;
+  unavailable: number;
+  paused: number;
+}
+
+export interface DelivererPerformance {
+  byStatus: Partial<Record<OrderStatus, number>>;
+  activeWeightKg: number;
+  deliveredWithDates: number;
+  onTime: number;
 }
 
 export interface IncidentRequest {

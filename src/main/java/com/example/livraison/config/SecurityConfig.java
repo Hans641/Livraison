@@ -74,7 +74,8 @@ public class SecurityConfig {
                         .hasAnyRole(MANAGEMENT)
                         .requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/delayed", "/api/orders/summary", "/api/orders/{id}",
                                 "/api/orders/{id}/tracking", "/api/orders/{id}/assignment-candidates", "/api/orders/{id}/incidents", "/api/clients", "/api/clients/{id}",
-                                "/api/deliverers", "/api/deliverers/available", "/api/deliverers/{id}", "/api/incidents")
+                                "/api/deliverers", "/api/deliverers/available", "/api/deliverers/summary", "/api/deliverers/{id}",
+                                "/api/deliverers/{id}/orders", "/api/deliverers/{id}/performance", "/api/incidents")
                         .hasAnyRole(OPERATIONS)
                         .requestMatchers(HttpMethod.POST, "/api/orders/{id}/assign", "/api/orders/{id}/pickup",
                                 "/api/orders/{id}/start", "/api/orders/{id}/deliver", "/api/orders/{id}/cancel",

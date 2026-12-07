@@ -380,6 +380,98 @@ class SessionSecurityTests {
         assertEquals(StatutLivreur.DISPONIBLE, deliverers.findById(courier.getId()).orElseThrow().getStatut());
     }
 
+    @Test
+    void livreursFiltresChargePerformanceEtHistoriqueSontCalculésEnBase() throws Exception {
+        var courier = deliverer("Cyclo central", "Nord", 15, StatutLivreur.EN_LIVRAISON);
+        deliverer("Cyclo annexe", "Sud", 10, StatutLivreur.DISPONIBLE);
+        var active = orderForQuery("LIVREUR-ACTIF", StatutCommande.ASSIGNEE, PrioriteCommande.NORMALE, 12);
+        active.setLivreur(courier);
+        active.setPoids(3.5);
+        orders.saveAndFlush(active);
+        var finished = orderForQuery("LIVREUR-TERMINE", StatutCommande.LIVREE, PrioriteCommande.NORMALE, 13);
+        finished.setLivreur(courier);
+        finished.setDateLivraisonEffective(finished.getDatePrevue().minusMinutes(15));
+        orders.saveAndFlush(finished);
+        var later = orderForQuery("LIVREUR-RETARD", StatutCommande.LIVREE, PrioriteCommande.NORMALE, 14);
+        later.setLivreur(courier);
+        later.setDateLivraisonEffective(later.getDatePrevue().plusDays(1));
+        orders.saveAndFlush(later);
+
+        var operator = login(Role.OPERATOR);
+        var user = login(Role.USER);
+        String path = "/api/deliverers/" + courier.getId();
+        mvc.perform(get("/api/deliverers").session(operator)
+                        .param("recherche", "CYClO").param("zone", "nord").param("vehicule", "Vélo")
+                        .param("statut", "EN_LIVRAISON").param("sort", "capaciteMaximale,desc"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].chargeActuelle").value(1));
+        mvc.perform(get("/api/deliverers/summary").session(operator)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2)).andExpect(jsonPath("$.delivering").value(1));
+        mvc.perform(get(path + "/performance").session(operator)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.byStatus.LIVREE").value(2)).andExpect(jsonPath("$.activeWeightKg").value(3.5))
+                .andExpect(jsonPath("$.deliveredWithDates").value(2)).andExpect(jsonPath("$.onTime").value(1));
+        mvc.perform(get(path + "/orders").session(operator)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.content[0].numero").value("LIVREUR-ACTIF"))
+                .andExpect(jsonPath("$.content[0].prix").doesNotExist());
+        mvc.perform(get(path + "/orders").session(operator).param("active", "false").param("status", "LIVREE")
+                        .param("from", "2026-12-13").param("to", "2026-12-13"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].numero").value("LIVREUR-TERMINE"));
+        mvc.perform(get(path + "/orders").session(user)).andExpect(status().isForbidden());
+        mvc.perform(get(path + "/performance")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/deliverers/99999999/orders").session(operator)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/deliverers").session(operator).param("sort", "commandes.prix,desc"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void livreursValidationDisponibilitéEtSuppressionPréserventLesAssociations() throws Exception {
+        var manager = login(Role.MANAGER);
+        var operator = login(Role.OPERATOR);
+        var csrf = csrf();
+        String body = """
+                {"nom":"Coursier contrat","telephone":"0000000000","vehicule":"Vélo","zoneActivite":"Nord",
+                 "statut":"DISPONIBLE","capaciteMaximale":15}
+                """;
+        String endpoint = "/api/deliverers";
+        mvc.perform(post(endpoint).session(manager).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(endpoint).session(operator).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(post(endpoint).session(manager).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(body.replace("15", "0")))
+                .andExpect(status().isBadRequest());
+        int id = com.jayway.jsonpath.JsonPath.read(mvc.perform(post(endpoint).session(manager)
+                        .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        var order = sampleOrder();
+        String path = endpoint + "/" + id;
+        mvc.perform(put(path).session(manager).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(body.replace("DISPONIBLE", "PAUSE")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("PAUSE"));
+        mvc.perform(post("/api/orders/" + order.getId() + "/assign").session(operator).cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content("{\"livreurId\":" + id + "}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(put(path).session(manager).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        mvc.perform(post("/api/orders/" + order.getId() + "/assign").session(operator).cookie(csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON).content("{\"livreurId\":" + id + "}"))
+                .andExpect(status().isOk());
+        mvc.perform(put(path).session(manager).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(body.replace("DISPONIBLE", "INDISPONIBLE")))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(delete(path).session(manager).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
+                .andExpect(status().isUnprocessableContent());
+        order.setStatut(StatutCommande.ANNULEE);
+        orders.saveAndFlush(order);
+        mvc.perform(delete(path).session(manager).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
+                .andExpect(status().isUnprocessableContent());
+        assertTrue(orders.existsById(order.getId()));
+        var disposable = deliverer("Sans historique", "Nord", 5, StatutLivreur.DISPONIBLE);
+        mvc.perform(delete(endpoint + "/" + disposable.getId()).session(manager).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
+                .andExpect(status().isNoContent());
+    }
+
     private Livreur deliverer(String name, String zone, double capacity, StatutLivreur state) {
         return deliverers.save(Livreur.builder().nom(name).zoneActivite(zone).telephone("0000000000")
                 .vehicule("Vélo").statut(state).capaciteMaximale(capacity).build());

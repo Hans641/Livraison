@@ -15,7 +15,7 @@ export const navigation = {
   overview: { path: '/dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard, permission: 'dashboard.view' },
   orders: { path: '/commandes', label: 'Commandes', icon: Package, permission: 'orders.read' },
   tracking: { path: '/suivi', label: 'Suivi des livraisons', icon: Route, permission: 'tracking.read' },
-  deliverers: { path: '/livreurs', label: 'Livreurs', icon: Truck, permission: 'deliverers.manage' },
+  deliverers: { path: '/livreurs', label: 'Livreurs', icon: Truck, permission: 'deliverers.read' },
   clients: { path: '/clients', label: 'Clients', icon: Users, permission: 'clients.read' },
   incidents: { path: '/incidents', label: 'Incidents', icon: CircleAlert, permission: 'incidents.read' },
   statistics: { path: '/statistiques', label: 'Statistiques', icon: ChartNoAxesColumnIncreasing, permission: 'statistics.read' },

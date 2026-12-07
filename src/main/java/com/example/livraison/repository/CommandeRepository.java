@@ -20,6 +20,33 @@ public interface CommandeRepository extends JpaRepository<Commande, Long>, JpaSp
     @Query("select c.statut as status, count(c) as total from Commande c group by c.statut")
     List<StatusCount> countGroupedByStatus();
 
+    interface DelivererCount {
+        Long getDelivererId();
+        int getTotal();
+    }
+
+    interface DelivererOutcome extends StatusCount {
+        double getWeight();
+        long getDated();
+        long getOnTime();
+    }
+
+    @Query("""
+            select c.livreur.id as delivererId, count(c) as total from Commande c
+            where c.livreur.id in :ids and c.statut in :statuses group by c.livreur.id
+            """)
+    List<DelivererCount> activeCounts(List<Long> ids, List<StatutCommande> statuses);
+
+    @Query("""
+            select c.statut as status, count(c) as total, sum(c.poids) as weight,
+                sum(case when c.dateLivraisonEffective is not null and c.datePrevue is not null then 1 else 0 end) as dated,
+                sum(case when c.dateLivraisonEffective <= c.datePrevue then 1 else 0 end) as onTime
+            from Commande c where c.livreur.id = :id group by c.statut
+            """)
+    List<DelivererOutcome> delivererOutcomes(Long id);
+
+    boolean existsByLivreurId(Long livreurId);
+
     boolean existsByClientId(Long clientId);
 
     Optional<Commande> findByNumero(String numero);

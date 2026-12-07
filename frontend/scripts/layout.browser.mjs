@@ -71,8 +71,8 @@ try {
   const nav = page.getByRole('navigation', { name: 'Navigation principale', exact: true });
   assert.equal(new URL(page.url()).pathname, '/dashboard');
   assert.equal(await page.title(), 'Vue d’ensemble');
-  assert.equal(await nav.getByRole('link').count(), 5);
-  assert.equal(await nav.getByRole('link', { name: 'Livreurs' }).count(), 0);
+  assert.equal(await nav.getByRole('link').count(), 6);
+  assert.equal(await nav.getByRole('link', { name: 'Livreurs' }).count(), 1);
   assert.equal(await nav.getByRole('link', { name: 'Statistiques' }).count(), 0);
   assert.equal(await nav.getByRole('link', { name: 'Vue d’ensemble' }).getAttribute('aria-current'), 'location');
   assert.equal(await page.locator('.shell-sidebar').evaluate(el => el.getBoundingClientRect().width), 232);
@@ -136,7 +136,7 @@ try {
   await userMenu.waitFor({ state: 'hidden' });
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), ['livraison.ui.sidebar', 'livraison.ui.theme']);
 
-  await goto(page, '/livreurs', 'Accès refusé');
+  await goto(page, '/livreurs/42/modifier', 'Accès refusé');
   assert.equal(await nav.count(), 0);
   session.role = 'MANAGER';
   await goto(page, '/livreurs/42/modifier', 'Modifier le livreur');

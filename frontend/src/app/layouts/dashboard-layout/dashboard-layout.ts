@@ -1,43 +1,80 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
-import { managementRoles } from '../../core/permissions/management';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, ViewEncapsulation, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, NavigationSkipped, Router, RouterOutlet, type ActivatedRouteSnapshot } from '@angular/router';
+import { filter, map } from 'rxjs';
+import { breadcrumbsFor, type NavigationId } from '../../core/navigation/navigation';
+import { LayoutService } from '../../core/services/layout.service';
+import { Modal } from '../../shared/components/ui/overlays/modal';
+import { Toasts } from '../../shared/components/ui/overlays/toast';
+import { Breadcrumbs } from '../components/breadcrumbs/breadcrumbs';
+import { ShellHeader } from '../components/header/header';
+import { Sidebar } from '../components/sidebar/sidebar';
+
+function lastRoute(root: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
+  return root.firstChild ? lastRoute(root.firstChild) : root;
+}
 
 @Component({
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterOutlet, Modal, Toasts, Breadcrumbs, ShellHeader, Sidebar],
   template: `
-    <div class="min-h-screen md:grid md:grid-cols-[13rem_1fr]">
-      <aside class="border-(--color-border) bg-(--color-sidebar) p-4 md:border-r">
-        <a class="font-semibold" routerLink="/dashboard">Livraison</a>
-        <nav aria-label="Navigation principale" class="mt-4 flex flex-wrap gap-1 md:flex-col">
-          @for (link of links(); track link.path) {
-            <a
-              class="rounded-md px-2 py-1.5 hover:bg-(--color-background)"
-              [routerLink]="link.path"
-              routerLinkActive="font-semibold"
-              ariaCurrentWhenActive="page"
-            >{{ link.label }}</a>
-          }
-        </nav>
-      </aside>
-      <main class="min-w-0 p-4 md:p-6"><router-outlet /></main>
+    <div class="shell-frame" [class.shell-compact]="layout.collapsed()" [class.shell-mobile-open]="drawerOpen()">
+      <a href="#contenu-principal" class="shell-skip" (click)="skipToContent($event)">Aller au contenu principal</a>
+      @if (!layout.mobile()) {
+        <aside class="shell-sidebar" aria-label="Barre latérale">
+          <app-sidebar [collapsible]="true" [compact]="layout.collapsed()" (toggleRequested)="layout.toggleSidebar()" />
+        </aside>
+      }
+      <div class="shell-workspace">
+        <app-shell-header [title]="title()" [mobile]="layout.mobile()" [menuOpen]="drawerOpen()" (menuRequested)="drawer.open()" />
+        <main #content id="contenu-principal" tabindex="-1" class="shell-content">
+          @if (breadcrumbs().length) { <app-breadcrumbs [items]="breadcrumbs()" /> }
+          <router-outlet />
+        </main>
+      </div>
     </div>
+    <ui-drawer #drawer title="Navigation" drawerSide="start" drawerWidth="min(20rem, calc(100vw - 3rem))"
+      (opened)="drawerOpen.set(true)" (closed)="drawerOpen.set(false)">
+      <app-sidebar />
+    </ui-drawer>
+    <ui-toasts />
   `,
+  styleUrl: './dashboard-layout.css',
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardLayout {
-  private readonly user = inject(AuthService).user;
-  protected readonly links = computed(() => {
-    const role = this.user()?.role;
-    const management = role !== undefined && managementRoles.includes(role);
-    return [
-      { path: '/dashboard', label: 'Tableau de bord' },
-      { path: '/commandes', label: 'Commandes' },
-      { path: '/suivi', label: 'Suivi' },
-      { path: '/clients', label: 'Clients' },
-      ...(management ? [{ path: '/livreurs', label: 'Livreurs' }] : []),
-      { path: '/incidents', label: 'Incidents' },
-      ...(management ? [{ path: '/statistiques', label: 'Statistiques' }] : []),
-    ];
-  });
+  protected readonly layout = inject(LayoutService);
+  private readonly router = inject(Router);
+  private readonly drawer = viewChild.required(Modal);
+  private readonly content = viewChild<ElementRef<HTMLElement>>('content');
+  private readonly route = toSignal(
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), map(() => lastRoute(this.router.routerState.snapshot.root))),
+    { initialValue: lastRoute(this.router.routerState.snapshot.root) },
+  );
+
+  protected readonly title = computed(() => this.route().title ?? 'Livraison');
+  protected readonly breadcrumbs = computed(() => breadcrumbsFor(this.title(), this.route().data['section'] as NavigationId | undefined));
+  protected readonly drawerOpen = signal(false);
+
+  constructor() {
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd || event instanceof NavigationSkipped),
+      takeUntilDestroyed(),
+    ).subscribe(event => {
+      if (this.drawerOpen()) this.drawer().close();
+      if (event instanceof NavigationEnd) {
+        const main = this.content()?.nativeElement;
+        if (main) main.scrollTop = 0;
+      }
+    });
+
+    effect(() => {
+      if (!this.layout.mobile() && this.drawerOpen()) this.drawer().close();
+    });
+  }
+
+  protected skipToContent(event: MouseEvent): void {
+    event.preventDefault();
+    this.content()?.nativeElement.focus();
+  }
 }

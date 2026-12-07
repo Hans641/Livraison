@@ -10,7 +10,8 @@
     "build": "ng build",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test": "vitest run",
-    "test:ui": "node scripts/design-system.browser.mjs"
+    "test:ui": "node scripts/design-system.browser.mjs",
+    "test:layout": "node scripts/layout.browser.mjs"
   },
   "dependencies": {
     "@angular/cdk": "21.2.14",

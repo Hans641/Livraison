@@ -677,6 +677,34 @@ class SessionSecurityTests {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void confirmsTheFourRolesOnReadAndExportContracts() throws Exception {
+        var order = sampleOrder();
+        String orderPath = "/api/orders/" + order.getId();
+        for (var role : Role.values()) {
+            var session = login(role);
+            int operational = role == Role.USER ? 403 : 200;
+            int managerial = role == Role.ADMIN || role == Role.MANAGER ? 200 : 403;
+            mvc.perform(get(orderPath).session(session)).andExpect(status().is(operational));
+            mvc.perform(get("/api/statistics/analytics/export").session(session))
+                    .andExpect(status().is(managerial))
+                    .andExpect(header().string("Referrer-Policy", "no-referrer"));
+        }
+    }
+
+    @Test
+    void calculationRejectsAmountsOutsideRoundingRange() throws Exception {
+        var manager = login(Role.MANAGER);
+        var token = csrf();
+        mvc.perform(post("/api/orders/estimate").session(manager).cookie(token)
+                        .header("X-XSRF-TOKEN", token.getValue()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"distance":1e30,"poids":2,"volume":1,"priorite":"NORMALE"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Le prix calculé dépasse le montant représentable."));
+    }
+
     private Livreur deliverer(String name, String zone, double capacity, StatutLivreur state) {
         return deliverers.save(Livreur.builder().nom(name).zoneActivite(zone).telephone("0000000000")
                 .vehicule("Vélo").statut(state).capaciteMaximale(capacity).build());

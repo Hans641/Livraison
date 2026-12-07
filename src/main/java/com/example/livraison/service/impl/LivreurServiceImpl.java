@@ -48,7 +48,7 @@ public class LivreurServiceImpl implements LivreurService {
     @Override
     @Transactional
     public LivreurResponse modifier(Long id, LivreurRequest req) {
-        Livreur livreur = trouver(id);
+        Livreur livreur = trouverPourModification(id);
         if (livreur.getStatut() == StatutLivreur.EN_LIVRAISON && req.getStatut() == StatutLivreur.INDISPONIBLE) {
             throw new BusinessException("Impossible de rendre indisponible un livreur en cours de livraison");
         }
@@ -127,7 +127,7 @@ public class LivreurServiceImpl implements LivreurService {
     @Override
     @Transactional
     public void supprimer(Long id) {
-        Livreur livreur = trouver(id);
+        Livreur livreur = trouverPourModification(id);
         if (chargeActuelle(livreur) > 0) {
             throw new BusinessException("Impossible de supprimer un livreur ayant des livraisons en cours");
         }
@@ -143,6 +143,11 @@ public class LivreurServiceImpl implements LivreurService {
 
     private int chargeActuelle(Livreur livreur) {
         return (int) commandeRepository.countByLivreurIdAndStatutIn(livreur.getId(), STATUTS_ACTIFS);
+    }
+
+    private Livreur trouverPourModification(Long id) {
+        return livreurRepository.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Livreur introuvable : id=" + id));
     }
 
     private Livreur trouver(Long id) {

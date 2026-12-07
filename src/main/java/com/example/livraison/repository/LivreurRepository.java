@@ -6,6 +6,8 @@ import com.example.livraison.entity.enums.StatutCommande;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
@@ -14,6 +16,14 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.List;
 
 public interface LivreurRepository extends JpaRepository<Livreur, Long>, JpaSpecificationExecutor<Livreur> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Livreur l where l.id = :id")
+    java.util.Optional<Livreur> findForUpdate(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Livreur l where l.statut = :status and l.capaciteMaximale >= :weight order by l.id")
+    List<Livreur> findEligibleForUpdate(StatutLivreur status, double weight);
+
     interface StatusCount {
         StatutLivreur getStatus();
         long getTotal();

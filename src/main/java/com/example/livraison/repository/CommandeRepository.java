@@ -5,6 +5,8 @@ import com.example.livraison.entity.enums.StatutCommande;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -12,6 +14,13 @@ import java.util.List;
 import java.util.Optional;
 
 public interface CommandeRepository extends JpaRepository<Commande, Long>, JpaSpecificationExecutor<Commande> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Commande c where c.id = :id")
+    java.util.Optional<Commande> findForUpdate(Long id);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"client", "livreur"})
+    List<Commande> findByStatutInAndDatePrevueBefore(List<StatutCommande> statuses, LocalDateTime deadline);
 
     interface StatusCount {
         StatutCommande getStatus();

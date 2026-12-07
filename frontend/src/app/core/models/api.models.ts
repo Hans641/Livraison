@@ -1,0 +1,149 @@
+export type Role = 'ADMIN' | 'MANAGER' | 'OPERATOR' | 'USER';
+export type OrderStatus =
+  | 'CREEE' | 'ASSIGNEE' | 'PRISE_EN_CHARGE' | 'EN_TRANSIT'
+  | 'LIVREE' | 'ANNULEE' | 'ECHEC_LIVRAISON' | 'RETOURNEE';
+export type OrderPriority = 'NORMALE' | 'URGENTE' | 'TRES_URGENTE';
+export type DelivererStatus = 'DISPONIBLE' | 'EN_LIVRAISON' | 'INDISPONIBLE' | 'PAUSE';
+export type IncidentType =
+  | 'CLIENT_ABSENT' | 'ADRESSE_INCORRECTE' | 'COLIS_ENDOMMAGE'
+  | 'VEHICULE_EN_PANNE' | 'REFUS_CLIENT';
+
+export interface UpdateOrderRequest {
+  adresseEnlevement: string;
+  adresseLivraison: string;
+  poids: number;
+  volume: number;
+  priorite: OrderPriority;
+  distance: number;
+  zone: string;
+  datePrevue: string;
+}
+
+export interface CreateOrderRequest extends UpdateOrderRequest {
+  clientId: number;
+}
+
+export interface Order extends CreateOrderRequest {
+  id: number;
+  numero: string;
+  nomClient: string;
+  prix: number | null;
+  statut: OrderStatus;
+  livreurId: number | null;
+  nomLivreur: string | null;
+  enRetard: boolean;
+}
+
+export interface ClientRequest {
+  nom: string;
+  telephone: string;
+  email?: string | null;
+  adresseParDefaut?: string | null;
+}
+
+export interface Client extends ClientRequest {
+  id: number;
+  email: string | null;
+  adresseParDefaut: string | null;
+}
+
+export interface DelivererRequest {
+  nom: string;
+  telephone: string;
+  vehicule: string;
+  zoneActivite: string;
+  statut: DelivererStatus;
+  capaciteMaximale: number;
+}
+
+export interface Deliverer extends DelivererRequest {
+  id: number;
+  chargeActuelle: number;
+}
+
+export interface IncidentRequest {
+  type: IncidentType;
+  description?: string | null;
+  resolution?: string | null;
+}
+
+export interface Incident extends IncidentRequest {
+  id: number;
+  date: string;
+  commandeId: number;
+  numeroCommande: string;
+  livreurId: number | null;
+  nomLivreur: string | null;
+  description: string | null;
+  resolution: string | null;
+}
+
+export interface DeliveryProofRequest {
+  nomReceptionnaire: string;
+  commentaire?: string | null;
+}
+
+export interface DeliveryProof extends DeliveryProofRequest {
+  id: number;
+  dateHeure: string;
+  codeConfirmation: string;
+  commentaire: string | null;
+}
+
+export interface Statistics {
+  nombreLivraisons: number;
+  tauxReussite: number;
+  tauxEchec: number;
+  delaiMoyenHeures: number;
+  chiffreAffaires: number;
+  revenuMoyenParLivraison: number;
+  distanceTotaleParcourue: number;
+}
+
+// Target session contract, to be agreed with Spring in step 5.
+export interface AuthenticatedUser {
+  username: string;
+  role: Role;
+}
+
+export interface PageQuery {
+  page?: number;
+  size?: number;
+  sort?: readonly string[];
+}
+
+interface SpringSort {
+  sorted: boolean;
+  unsorted: boolean;
+  empty: boolean;
+}
+
+export interface Page<T> {
+  content: T[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  numberOfElements: number;
+  first: boolean;
+  last: boolean;
+  empty: boolean;
+  sort: SpringSort;
+  pageable: {
+    pageNumber: number;
+    pageSize: number;
+    offset: number;
+    sort: SpringSort;
+    paged: boolean;
+    unpaged: boolean;
+  };
+}
+
+export interface SpringApiError {
+  timestamp: string;
+  status: number;
+  error: string;
+  message: string;
+  path: string;
+  details: string[] | null;
+}

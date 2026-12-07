@@ -20,6 +20,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 import static com.example.livraison.security.AccessPolicy.MANAGEMENT;
 import static com.example.livraison.security.AccessPolicy.OPERATIONS;
@@ -55,6 +56,7 @@ public class SecurityConfig {
 
         http.securityMatcher("/api/**")
                 .authenticationProvider(provider)
+                .headers(headers -> headers.referrerPolicy(policy -> policy.policy(ReferrerPolicy.NO_REFERRER)))
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfCookies))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                         .sessionFixation(fixation -> fixation.changeSessionId()))
@@ -103,6 +105,7 @@ public class SecurityConfig {
     @Order(2)
     SecurityFilterChain webFilterChain(HttpSecurity http, DaoAuthenticationProvider provider) throws Exception {
         http.authenticationProvider(provider)
+                .headers(headers -> headers.referrerPolicy(policy -> policy.policy(ReferrerPolicy.NO_REFERRER)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/app", "/app/**", "/css/**", "/js/**", "/webjars/**", "/login")
                         .permitAll()

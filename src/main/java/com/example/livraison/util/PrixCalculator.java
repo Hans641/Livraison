@@ -1,6 +1,7 @@
 package com.example.livraison.util;
 
 import com.example.livraison.entity.enums.PrioriteCommande;
+import com.example.livraison.exception.InvalidOperationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -41,6 +42,10 @@ public class PrixCalculator {
             case NORMALE -> 1.0;
         };
 
-        return Math.round(prix * 100.0) / 100.0;
+        double centimes = prix * 100.0;
+        if (!Double.isFinite(centimes) || centimes >= Long.MAX_VALUE || centimes < 0) {
+            throw new InvalidOperationException("Le prix calculé dépasse le montant représentable.");
+        }
+        return Math.round(centimes) / 100.0;
     }
 }

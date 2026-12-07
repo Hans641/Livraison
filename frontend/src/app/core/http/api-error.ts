@@ -8,6 +8,7 @@ const messages: Partial<Record<number, string>> = {
   404: 'La ressource est introuvable.',
   409: 'Cette action entre en conflit avec les données actuelles.',
   422: 'Cette action ne respecte pas les règles métier.',
+  429: 'Trop de requêtes. Réessayez dans quelques instants.',
 };
 
 export class ApiError extends Error {
@@ -23,6 +24,10 @@ export class ApiError extends Error {
 }
 
 export function normalizeApiError(status: number, body: unknown): ApiError {
+  // HttpClient peut lever une erreur de décodage même après un HTTP 2xx.
+  if (status >= 200 && status < 300) {
+    return new ApiError(502, 'Le serveur a renvoyé une réponse illisible.');
+  }
   if (status >= 500) {
     return new ApiError(status, 'Le serveur n’a pas pu traiter la requête.');
   }

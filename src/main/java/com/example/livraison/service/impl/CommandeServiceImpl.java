@@ -25,6 +25,9 @@ import com.example.livraison.util.CodeGenerator;
 import com.example.livraison.util.PrixCalculator;
 import com.example.livraison.util.ScoreCalculator;
 import lombok.RequiredArgsConstructor;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import java.util.stream.Collectors;
 import com.example.livraison.dto.response.AssignmentCandidate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -47,6 +50,7 @@ public class CommandeServiceImpl implements CommandeService {
     private static final List<StatutCommande> STATUTS_ACTIFS_LIVREUR = List.of(
             StatutCommande.ASSIGNEE, StatutCommande.PRISE_EN_CHARGE, StatutCommande.EN_TRANSIT);
 
+    private final EntityManager entityManager;
     private final CommandeRepository commandeRepository;
     private final OrderQueryService orderQueries;
     private final ClientRepository clientRepository;
@@ -87,7 +91,7 @@ public class CommandeServiceImpl implements CommandeService {
     @Override
     @Transactional
     public CommandeResponse modifier(Long id, UpdateCommandeRequest req) {
-        Commande commande = trouver(id);
+        Commande commande = trouverPourModification(id);
         if (commande.getStatut() == StatutCommande.LIVREE) {
             throw new BusinessException("Impossible de modifier une commande deja livree");
         }
@@ -120,9 +124,7 @@ public class CommandeServiceImpl implements CommandeService {
 
     @Override
     public List<CommandeResponse> listerEnRetard() {
-        return commandeRepository.findAll().stream()
-                .filter(c -> StatutCommande.A_SUIVRE.contains(c.getStatut()))
-                .filter(c -> c.getDatePrevue().isBefore(LocalDateTime.now()))
+        return commandeRepository.findByStatutInAndDatePrevueBefore(StatutCommande.A_SUIVRE, LocalDateTime.now()).stream()
                 .map(commandeMapper::toResponse)
                 .toList();
     }
@@ -146,12 +148,12 @@ public class CommandeServiceImpl implements CommandeService {
     @Override
     @Transactional
     public CommandeResponse assigner(Long commandeId, Long livreurIdOuNull) {
-        Commande commande = trouver(commandeId);
+        Commande commande = trouverPourModification(commandeId);
 
         verifierCommandeAssignable(commande);
         Livreur livreur;
         if (livreurIdOuNull != null) {
-            livreur = livreurRepository.findById(livreurIdOuNull)
+            livreur = livreurRepository.findForUpdate(livreurIdOuNull)
                     .orElseThrow(() -> new ResourceNotFoundException("Livreur introuvable : id=" + livreurIdOuNull));
             verifierEligibilite(livreur, commande);
         } else {
@@ -192,15 +194,21 @@ public class CommandeServiceImpl implements CommandeService {
     }
 
     private java.util.Optional<Livreur> trouverMeilleurLivreur(Commande commande) {
-        return livreurRepository.findByStatut(StatutLivreur.DISPONIBLE).stream()
-                .filter(l -> l.getCapaciteMaximale() >= commande.getPoids())
-                .max(Comparator.comparingDouble(l -> scoreCalculator.score(l, commande, chargeActuelle(l))));
+        // L’ordre des verrous est commun à toutes les attributions automatiques.
+        var eligible = livreurRepository.findEligibleForUpdate(StatutLivreur.DISPONIBLE, commande.getPoids());
+        if (eligible.isEmpty()) return java.util.Optional.empty();
+        var ids = eligible.stream().map(Livreur::getId).toList();
+        var loads = commandeRepository.activeCounts(ids, STATUTS_ACTIFS_LIVREUR).stream()
+                .collect(Collectors.toMap(CommandeRepository.DelivererCount::getDelivererId,
+                        CommandeRepository.DelivererCount::getTotal));
+        return eligible.stream().max(Comparator.comparingDouble(
+                livreur -> scoreCalculator.score(livreur, commande, loads.getOrDefault(livreur.getId(), 0))));
     }
 
     @Override
     @Transactional
     public CommandeResponse priseEnCharge(Long commandeId) {
-        Commande commande = trouver(commandeId);
+        Commande commande = trouverPourModification(commandeId);
         if (commande.getStatut() != StatutCommande.ASSIGNEE) {
             throw new InvalidOperationException("La commande doit etre ASSIGNEE avant la prise en charge (statut actuel : " + commande.getStatut() + ")");
         }
@@ -212,7 +220,7 @@ public class CommandeServiceImpl implements CommandeService {
     @Override
     @Transactional
     public CommandeResponse demarrerTransit(Long commandeId) {
-        Commande commande = trouver(commandeId);
+        Commande commande = trouverPourModification(commandeId);
         if (commande.getStatut() != StatutCommande.PRISE_EN_CHARGE) {
             throw new InvalidOperationException("La commande doit etre PRISE_EN_CHARGE avant de passer EN_TRANSIT (statut actuel : " + commande.getStatut() + ")");
         }
@@ -224,7 +232,7 @@ public class CommandeServiceImpl implements CommandeService {
     @Override
     @Transactional
     public PreuveLivraisonResponse livrer(Long commandeId, PreuveLivraisonRequest req) {
-        Commande commande = trouver(commandeId);
+        Commande commande = trouverPourModification(commandeId);
         if (commande.getStatut() != StatutCommande.EN_TRANSIT) {
             throw new InvalidOperationException("La commande doit etre EN_TRANSIT pour etre livree (statut actuel : " + commande.getStatut() + ")");
         }
@@ -256,7 +264,7 @@ public class CommandeServiceImpl implements CommandeService {
     @Override
     @Transactional
     public CommandeResponse annuler(Long commandeId) {
-        Commande commande = trouver(commandeId);
+        Commande commande = trouverPourModification(commandeId);
         if (commande.getStatut() == StatutCommande.LIVREE) {
             throw new BusinessException("Une commande deja livree ne peut pas etre annulee");
         }
@@ -268,7 +276,7 @@ public class CommandeServiceImpl implements CommandeService {
     @Override
     @Transactional
     public CommandeResponse echecLivraison(Long commandeId, String motif) {
-        Commande commande = trouver(commandeId);
+        Commande commande = trouverPourModification(commandeId);
         if (commande.getStatut() != StatutCommande.EN_TRANSIT) {
             throw new InvalidOperationException("Seule une commande EN_TRANSIT peut passer en ECHEC_LIVRAISON");
         }
@@ -280,7 +288,7 @@ public class CommandeServiceImpl implements CommandeService {
     @Override
     @Transactional
     public CommandeResponse retourner(Long commandeId) {
-        Commande commande = trouver(commandeId);
+        Commande commande = trouverPourModification(commandeId);
         if (commande.getStatut() != StatutCommande.ECHEC_LIVRAISON) {
             throw new InvalidOperationException("Seule une commande en ECHEC_LIVRAISON peut etre RETOURNEE");
         }
@@ -290,6 +298,8 @@ public class CommandeServiceImpl implements CommandeService {
 
     private void liberer(Livreur livreur) {
         if (livreur == null) return;
+        // La relation peut avoir été chargée avant la prise du verrou du livreur.
+        entityManager.refresh(livreur, LockModeType.PESSIMISTIC_WRITE);
         if (chargeActuelle(livreur) == 0 && livreur.getStatut() == StatutLivreur.EN_LIVRAISON) {
             livreur.setStatut(StatutLivreur.DISPONIBLE);
             livreurRepository.save(livreur);
@@ -298,6 +308,11 @@ public class CommandeServiceImpl implements CommandeService {
 
     private int chargeActuelle(Livreur livreur) {
         return (int) commandeRepository.countByLivreurIdAndStatutIn(livreur.getId(), STATUTS_ACTIFS_LIVREUR);
+    }
+
+    private Commande trouverPourModification(Long id) {
+        return commandeRepository.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable : id=" + id));
     }
 
     private Commande trouver(Long id) {

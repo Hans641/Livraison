@@ -16,4 +16,11 @@ describe('normalizeApiError', () => {
     expect(serverError.status).toBe(500);
     expect(serverError.message).toBe('Le serveur n’a pas pu traiter la requête.');
   });
+  it('distingue un échec de décodage après un succès HTTP d’un problème métier', () => {
+    const error = normalizeApiError(200, { message: 'Corps inattendu', text: 'Données internes' });
+    expect(error.status).toBe(502);
+    expect(error.message).toBe('Le serveur a renvoyé une réponse illisible.');
+    expect(error.details).toEqual([]);
+    expect(normalizeApiError(429, null).message).toMatch(/Trop de requêtes/);
+  });
 });

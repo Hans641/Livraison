@@ -55,6 +55,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Un paramètre de la requête est invalide.", req, null);
     }
 
+    @ExceptionHandler(org.springframework.dao.PessimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrency(HttpServletRequest req) {
+        return build(HttpStatus.CONFLICT, "La ressource est occupée. Actualisez son état avant de réessayer.", req, null);
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleIntegrityViolation(HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, "L’action est incompatible avec les données associées.", req, null);

@@ -19,6 +19,9 @@
     <app-page-heading [title]="order.numero" description="Informations et avancement de la commande.">
       <div page-actions class="ui-cluster">
         @if (tracking) { <button uiButton variant="outline" (click)="refresh()">Actualiser</button> }
+        @if (canReportIncident()) {
+          <a class="ui-button" data-variant="outline" routerLink="/incidents/nouveau" [queryParams]="{ orderId: order.id }">Signaler un incident</a>
+        }
         <app-order-actions [showEditing]="!tracking" [order]="order" (editRequested)="editOrder(order.id)" (changed)="refresh()" />
       </div>
     </app-page-heading>

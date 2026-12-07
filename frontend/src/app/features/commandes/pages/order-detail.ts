@@ -33,6 +33,7 @@ export class OrderDetail {
   private readonly changes = new BehaviorSubject(0);
   private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
 
+  protected readonly canReportIncident = computed(() => this.permissions.can('incidents.report'));
   protected readonly tracking = this.route.snapshot.data['section'] === 'tracking';
   protected readonly sectionPath = this.tracking ? '/suivi' : '/commandes';
   protected readonly financials = computed(() => this.permissions.can('finance.read'));

@@ -10,6 +10,9 @@
     <app-page-heading [title]="client.nom" [description]="'Client n° ' + client.id">
       <div page-actions class="ui-cluster">
         <button uiButton variant="outline" (click)="refresh()">Actualiser</button>
+        @if (permissions.can('incidents.read')) {
+          <a class="ui-button" data-variant="outline" routerLink="/incidents" [queryParams]="{ clientId: client.id }">Incidents du client</a>
+        }
         @if (permissions.can('clients.manage')) {
           <a class="ui-button" data-variant="outline" [routerLink]="['/clients', client.id, 'modifier']">Modifier le client</a>
           <button uiButton variant="outline" [loading]="busy()" (click)="requestDelete()">Supprimer</button>
@@ -81,6 +84,9 @@
           [totalItems]="pageData.totalElements" (pageChange)="page($event)" /></div>
       }
     </section>
+    @if (permissions.can('incidents.read')) {
+      <app-delivery-incidents class="surface client-card" [clientId]="client.id" />
+    }
     <ui-confirm-dialog title="Supprimer ce client ?" description="La suppression définitive est possible uniquement si aucune commande n’est associée."
       actionLabel="Supprimer définitivement" (closed)="remove($event)" />
   }

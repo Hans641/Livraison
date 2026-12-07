@@ -14,7 +14,9 @@ public class IncidentRequest {
     @NotNull(message = "le type d'incident est obligatoire")
     private TypeIncident type;
 
+    @jakarta.validation.constraints.Size(max = 1000)
     private String description;
 
+    @jakarta.validation.constraints.Size(max = 255)
     private String resolution;
 }

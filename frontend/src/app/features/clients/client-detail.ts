@@ -16,13 +16,14 @@ import { ConfirmDialog } from '../../shared/components/ui/overlays/confirm-dialo
 import { ToastService } from '../../shared/components/ui/overlays/toast';
 import { Pagination } from '../../shared/components/ui/pagination/pagination';
 import { orderBadges } from '../../shared/components/ui/status-badge/status-badge';
+import { DeliveryIncidents } from '../suivi/components/delivery-incidents';
 import { OrderStatusBadge } from '../commandes/components/order-status';
 import { loadOrderData } from '../commandes/order-loading';
 import { formatAmount, formatDate, orderStatuses, parseDate } from '../commandes/order-view';
 import { clientCounts, initials } from './client-view';
 
 @Component({
-  imports: [RouterLink, ReactiveFormsModule, PageHeading, Button, DataTable, Pagination, Alert, ErrorState, Skeleton,
+  imports: [RouterLink, DeliveryIncidents, ReactiveFormsModule, PageHeading, Button, DataTable, Pagination, Alert, ErrorState, Skeleton,
     ConfirmDialog, FormField, NativeControl, OrderStatusBadge],
   styleUrl: './clients.css',
   templateUrl: './client-detail.html',

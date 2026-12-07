@@ -69,7 +69,7 @@
                                 <span class="text-faint fw-normal" th:if="${commande.nomLivreur == null}">Non assigné</span>
                             </dd>
                         </div>
-                        <div><dt>Prix</dt><dd class="big" th:text="${#numbers.formatDecimal(commande.prix, 0, 'WHITESPACE', 0, 'POINT')} + ' Ar'">0 Ar</dd></div>
+                        <div th:if="${commande.prix != null}"><dt>Prix</dt><dd class="big" th:text="${#numbers.formatDecimal(commande.prix, 0, 'WHITESPACE', 0, 'POINT')} + ' Ar'">0 Ar</dd></div>
                     </dl>
                 </div>
             </section>

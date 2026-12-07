@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments :: head('Tableau de bord')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="page" id="contenu">
+    <header class="page-head">
+        <div>
+            <h1>Tableau de bord</h1>
+            <p class="page-sub">Les indicateurs sont réservés au personnel de gestion.</p>
+        </div>
+        <a sec:authorize="hasRole('OPERATOR')" th:href="@{/commandes}" class="btn secondary">Voir les commandes</a>
+    </header>
+</main>
+</body>
+</html>

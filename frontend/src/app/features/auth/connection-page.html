@@ -1,0 +1,53 @@
+<section class="surface login-card">
+  <div class="login-form">
+    <div class="login-brand">
+      <span class="login-mark"><lucide-icon [img]="truck" [size]="21" aria-hidden="true" /></span>
+      <span>Livraison</span>
+    </div>
+    <header>
+      <h1 class="ui-title">Connexion</h1>
+      <p class="ui-secondary">Accédez à votre espace de gestion des livraisons.</p>
+    </header>
+
+    @if (message(); as failure) {
+      <ui-alert tone="danger" title="Connexion impossible">{{ failure }}</ui-alert>
+    } @else if (expired) {
+      <ui-alert tone="info" title="Session expirée">Reconnectez-vous pour reprendre votre activité.</ui-alert>
+    } @else if (auth.authStatus() === 'error') {
+      <ui-alert tone="warning" title="Session non vérifiée">Le serveur n’a pas pu confirmer votre session. Vous pouvez réessayer en vous connectant.</ui-alert>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="ui-stack">
+      <ui-form-field controlId="login-username" label="Identifiant" [required]="true"
+        [error]="form.controls.username.touched && form.controls.username.invalid ? 'Saisissez votre identifiant.' : undefined">
+        <input uiInput id="login-username" name="username" type="text" formControlName="username"
+          autocomplete="username" autocapitalize="none" spellcheck="false" required />
+      </ui-form-field>
+      <ui-form-field controlId="login-password" label="Mot de passe" [required]="true"
+        [error]="form.controls.password.touched && form.controls.password.invalid ? 'Saisissez votre mot de passe.' : undefined">
+        <ui-password [control]="password" [disabled]="busy()">
+          <input uiPasswordInput id="login-password" name="password" type="password" #password="uiControl"
+            formControlName="password" autocomplete="current-password" required />
+        </ui-password>
+      </ui-form-field>
+      <button uiButton variant="primary" type="submit" [loading]="busy()" [icon]="arrow" iconPosition="end">
+        Se connecter
+      </button>
+    </form>
+  </div>
+
+  <aside class="login-route">
+    <div class="login-route-title">
+      <span class="login-mark"><lucide-icon [img]="routeIcon" [size]="20" aria-hidden="true" /></span>
+      <h2 class="ui-section-title">Parcours de livraison</h2>
+    </div>
+    <ol>
+      @for (step of steps; track step.label) {
+        <li>
+          <span class="login-step-icon"><lucide-icon [img]="step.icon" [size]="18" aria-hidden="true" /></span>
+          <span>{{ step.label }}</span>
+        </li>
+      }
+    </ol>
+  </aside>
+</section>

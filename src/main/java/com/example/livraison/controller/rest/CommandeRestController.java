@@ -9,6 +9,8 @@ import com.example.livraison.dto.response.CommandeResponse;
 import com.example.livraison.dto.response.IncidentResponse;
 import com.example.livraison.dto.response.PreuveLivraisonResponse;
 import com.example.livraison.entity.enums.StatutCommande;
+import com.example.livraison.exception.InvalidOperationException;
+import com.example.livraison.security.AccessPolicy;
 import com.example.livraison.service.CommandeService;
 import com.example.livraison.service.IncidentService;
 import jakarta.validation.Valid;
@@ -21,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * API REST pour la gestion des commandes de livraison.
@@ -30,6 +33,9 @@ import java.util.List;
 @RequestMapping("/api/orders")
 @RequiredArgsConstructor
 public class CommandeRestController {
+
+    private static final Set<String> OPERATIONAL_SORT_FIELDS =
+            Set.of("id", "numero", "statut", "zone", "priorite", "datePrevue", "dateCreation");
 
     private final CommandeService commandeService;
     private final IncidentService incidentService;
@@ -44,6 +50,10 @@ public class CommandeRestController {
             @RequestParam(required = false) StatutCommande status,
             @RequestParam(required = false) String zone,
             @PageableDefault(size = 10) Pageable pageable) {
+        if (!AccessPolicy.canReadFinancials() && pageable.getSort().stream()
+                .anyMatch(order -> !OPERATIONAL_SORT_FIELDS.contains(order.getProperty()))) {
+            throw new InvalidOperationException("Ce critère de tri n’est pas disponible.");
+        }
         return commandeService.lister(status, zone, pageable);
     }
 

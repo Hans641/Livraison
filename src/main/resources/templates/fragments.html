@@ -63,13 +63,13 @@
             <a th:href="@{/dashboard}" class="nav-link" data-tip="Tableau de bord">
                 <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i><span>Tableau de bord</span>
             </a>
-            <a th:href="@{/commandes}" class="nav-link" data-tip="Commandes">
+            <a th:href="@{/commandes}" class="nav-link" data-tip="Commandes" sec:authorize="hasAnyRole('ADMIN','MANAGER','OPERATOR')">
                 <i class="fa-solid fa-box" aria-hidden="true"></i><span>Commandes</span>
             </a>
             <a th:href="@{/livreurs}" class="nav-link" data-tip="Livreurs" sec:authorize="hasAnyRole('ADMIN','MANAGER')">
                 <i class="fa-solid fa-motorcycle" aria-hidden="true"></i><span>Livreurs</span>
             </a>
-            <a th:href="@{/incidents}" class="nav-link" data-tip="Incidents">
+            <a th:href="@{/incidents}" class="nav-link" data-tip="Incidents" sec:authorize="hasAnyRole('ADMIN','MANAGER','OPERATOR')">
                 <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Incidents</span>
             </a>
             <a th:href="@{/statistiques}" class="nav-link" data-tip="Statistiques" sec:authorize="hasAnyRole('ADMIN','MANAGER')">

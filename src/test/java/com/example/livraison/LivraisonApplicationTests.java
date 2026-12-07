@@ -64,7 +64,8 @@ class LivraisonApplicationTests {
 
     @Test
     void spaForwardsDirectRoutesOnly() throws Exception {
-        mvc.perform(get("/app/commandes/nouvelle")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/app/commandes/nouvelle")).andExpect(forwardedUrl("/app/index.html"));
+        mvc.perform(get("/commandes/nouvelle")).andExpect(redirectedUrl("/login"));
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
                 "test-user", null, AuthorityUtils.createAuthorityList("ROLE_USER")));

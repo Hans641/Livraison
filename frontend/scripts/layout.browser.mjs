@@ -26,9 +26,10 @@ async function createPage(options, initialRole) {
 
   // Fixtures du transport de test. Les routes, le guard et AuthService restent ceux de l’application.
   await page.route('**/api/auth/me', route =>
-    session.role ? route.fulfill({ json: { username: 'operateur.test', role: session.role } })
+    session.role ? route.fulfill({ json: { id: 1, username: 'operateur.test', role: session.role } })
       : route.fulfill({ status: 401, json: { message: 'Session absente' } }),
   );
+  await page.route('**/api/auth/csrf', route => route.fulfill({ status: 204 }));
   await page.route('**/api/auth/logout', route => {
     assert.equal(route.request().method(), 'POST');
     session.logoutRequests++;

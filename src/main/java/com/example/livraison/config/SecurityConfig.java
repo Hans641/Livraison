@@ -1,75 +1,123 @@
 package com.example.livraison.config;
 
+import com.example.livraison.security.ApiSecurityErrors;
+import com.example.livraison.security.ApiLoginFormFilter;
 import com.example.livraison.security.CustomUserDetailsService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
+
+import static com.example.livraison.security.AccessPolicy.MANAGEMENT;
+import static com.example.livraison.security.AccessPolicy.OPERATIONS;
+import static jakarta.servlet.http.HttpServletResponse.SC_NO_CONTENT;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final CustomUserDetailsService userDetailsService;
-
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
     @Bean
-    public DaoAuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
-        provider.setPasswordEncoder(passwordEncoder());
+    DaoAuthenticationProvider authenticationProvider(CustomUserDetailsService users, PasswordEncoder passwords) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(users);
+        provider.setPasswordEncoder(passwords);
         return provider;
     }
 
-    /**
-     * Chaine de securite pour l'API REST (stateless, sans redirection de login).
-     */
     @Bean
     @Order(1)
-    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain apiFilterChain(HttpSecurity http, DaoAuthenticationProvider provider,
+                                       @Value("${server.servlet.session.cookie.secure:false}") boolean secureCookies)
+            throws Exception {
+        var csrfCookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfCookies.setCookieCustomizer(cookie -> {
+            cookie.path("/").sameSite("Lax");
+            if (secureCookies) cookie.secure(true);
+        });
+
         http.securityMatcher("/api/**")
-                .csrf(csrf -> csrf.disable())
-                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authenticationProvider(provider)
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfCookies))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                        .sessionFixation(fixation -> fixation.changeSessionId()))
+                .requestCache(cache -> cache.disable())
+                .addFilterBefore(new ApiLoginFormFilter(), UsernamePasswordAuthenticationFilter.class)
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((request, response, failure) ->
+                                ApiSecurityErrors.SESSION_REQUIRED.write(response))
+                        .accessDeniedHandler((request, response, failure) ->
+                                (failure instanceof CsrfException ? ApiSecurityErrors.CSRF_REJECTED
+                                        : ApiSecurityErrors.ACCESS_DENIED).write(response)))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/**").hasAnyRole("ADMIN", "MANAGER", "OPERATOR", "USER")
-                        .requestMatchers("/api/statistics/**").hasAnyRole("ADMIN", "MANAGER")
-                        .requestMatchers("/api/livreurs/**", "/api/deliverers/**").hasAnyRole("ADMIN", "MANAGER")
-                        .requestMatchers("/api/orders/*/assign", "/api/orders/*/pickup", "/api/orders/*/start",
-                                "/api/orders/*/deliver", "/api/orders/*/cancel", "/api/orders/*/incidents").hasAnyRole("ADMIN", "MANAGER", "OPERATOR")
-                        .anyRequest().hasAnyRole("ADMIN", "MANAGER"))
-                .httpBasic(basic -> {});
+                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/statistics/deliveries", "/api/statistics/revenue")
+                        .hasAnyRole(MANAGEMENT)
+                        .requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/delayed", "/api/orders/{id}",
+                                "/api/orders/{id}/tracking", "/api/clients", "/api/clients/{id}",
+                                "/api/deliverers", "/api/deliverers/available", "/api/deliverers/{id}", "/api/incidents")
+                        .hasAnyRole(OPERATIONS)
+                        .requestMatchers(HttpMethod.POST, "/api/orders/{id}/assign", "/api/orders/{id}/pickup",
+                                "/api/orders/{id}/start", "/api/orders/{id}/deliver", "/api/orders/{id}/cancel",
+                                "/api/orders/{id}/incidents").hasAnyRole(OPERATIONS)
+                        .requestMatchers(HttpMethod.POST, "/api/orders", "/api/orders/{id}/fail",
+                                "/api/orders/{id}/return", "/api/clients", "/api/deliverers").hasAnyRole(MANAGEMENT)
+                        .requestMatchers(HttpMethod.PUT, "/api/orders/{id}", "/api/clients/{id}",
+                                "/api/deliverers/{id}", "/api/incidents/{id}/resolve").hasAnyRole(MANAGEMENT)
+                        .requestMatchers(HttpMethod.DELETE, "/api/clients/{id}", "/api/deliverers/{id}")
+                        .hasAnyRole(MANAGEMENT)
+                        .anyRequest().denyAll())
+                .formLogin(form -> form.loginProcessingUrl("/api/auth/login")
+                        .successHandler((request, response, authentication) -> response.setStatus(SC_NO_CONTENT))
+                        .failureHandler((request, response, failure) ->
+                                (failure instanceof InternalAuthenticationServiceException
+                                        ? ApiSecurityErrors.AUTH_UNAVAILABLE : ApiSecurityErrors.INVALID_CREDENTIALS)
+                                        .write(response)))
+                .logout(logout -> logout.logoutUrl("/api/auth/logout").deleteCookies("JSESSIONID")
+                        .logoutSuccessHandler((request, response, authentication) -> response.setStatus(SC_NO_CONTENT)));
         return http.build();
     }
 
-    /**
-     * Chaine de securite pour l'interface web Thymeleaf (formulaire de login classique).
-     */
     @Bean
     @Order(2)
-    public SecurityFilterChain webFilterChain(HttpSecurity http) throws Exception {
-        http.authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/css/**", "/js/**", "/webjars/**", "/login").permitAll()
-                        .requestMatchers("/livreurs/**").hasAnyRole("ADMIN", "MANAGER")
-                        .requestMatchers("/statistiques/**").hasAnyRole("ADMIN", "MANAGER")
-                        .anyRequest().authenticated())
-                .formLogin(form -> form
-                        .loginPage("/login")
-                        .defaultSuccessUrl("/dashboard", true)
-                        .permitAll())
-                .logout(logout -> logout.logoutSuccessUrl("/login?logout").permitAll());
+    SecurityFilterChain webFilterChain(HttpSecurity http, DaoAuthenticationProvider provider) throws Exception {
+        http.authenticationProvider(provider)
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/app", "/app/**", "/css/**", "/js/**", "/webjars/**", "/login")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/dashboard").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/commandes/nouvelle", "/livreurs/**", "/statistiques")
+                        .hasAnyRole(MANAGEMENT)
+                        .requestMatchers(HttpMethod.GET, "/commandes", "/commandes/{id}", "/incidents")
+                        .hasAnyRole(OPERATIONS)
+                        .requestMatchers(HttpMethod.POST, "/commandes/{id}/assigner", "/commandes/{id}/pickup",
+                                "/commandes/{id}/transit", "/commandes/{id}/livrer", "/commandes/{id}/annuler",
+                                "/commandes/{id}/incident").hasAnyRole(OPERATIONS)
+                        .requestMatchers(HttpMethod.POST, "/commandes", "/livreurs", "/livreurs/{id}",
+                                "/livreurs/{id}/supprimer", "/incidents/{id}/resoudre").hasAnyRole(MANAGEMENT)
+                        .anyRequest().denyAll())
+                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/dashboard", true).permitAll())
+                .logout(logout -> logout.deleteCookies("JSESSIONID", "XSRF-TOKEN")
+                        .logoutSuccessUrl("/login?logout"));
         return http.build();
     }
 }

@@ -32,6 +32,6 @@ public class Client {
     private String adresseParDefaut;
 
     @Builder.Default
-    @OneToMany(mappedBy = "client", cascade = CascadeType.ALL, orphanRemoval = false)
+    @OneToMany(mappedBy = "client", cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REFRESH, CascadeType.DETACH})
     private List<Commande> commandes = new ArrayList<>();
 }

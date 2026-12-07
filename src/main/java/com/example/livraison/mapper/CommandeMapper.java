@@ -3,6 +3,7 @@ package com.example.livraison.mapper;
 import com.example.livraison.dto.response.CommandeResponse;
 import com.example.livraison.entity.Commande;
 import com.example.livraison.entity.enums.StatutCommande;
+import com.example.livraison.security.AccessPolicy;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -28,7 +29,7 @@ public class CommandeMapper {
                 .priorite(c.getPriorite())
                 .distance(c.getDistance())
                 .zone(c.getZone())
-                .prix(c.getPrix())
+                .prix(AccessPolicy.canReadFinancials() ? c.getPrix() : null)
                 .datePrevue(c.getDatePrevue())
                 .statut(c.getStatut())
                 .livreurId(c.getLivreur() != null ? c.getLivreur().getId() : null)

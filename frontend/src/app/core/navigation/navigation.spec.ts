@@ -8,9 +8,13 @@ describe('navigation autorisée', () => {
     expect(ids).toEqual(['overview', 'orders', 'tracking', 'deliverers', 'clients', 'incidents', 'statistics']);
   });
 
-  it.each(['OPERATOR', 'USER'] as const)('limite les entrées visibles pour %s', role => {
-    const ids = navigationForRole(role).flatMap(group => group.items.map(item => item.id));
+  it('limite OPERATOR aux modules opérationnels de la navigation', () => {
+    const ids = navigationForRole('OPERATOR').flatMap(group => group.items.map(item => item.id));
     expect(ids).toEqual(['overview', 'orders', 'tracking', 'clients', 'incidents']);
+  });
+
+  it('limite USER à la vue d’ensemble tant que la propriété des ressources est inconnue', () => {
+    expect(navigationForRole('USER').flatMap(group => group.items.map(item => item.id))).toEqual(['overview']);
   });
 
   it('masque les modules tant que le rôle est indisponible', () => {

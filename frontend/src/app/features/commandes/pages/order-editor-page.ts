@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, DOCUMENT, effect, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { BehaviorSubject, combineLatest, map, of, switchMap } from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { ApiError } from '../../../core/http/api-error';
 import type { Order } from '../../../core/models/api.models';
 import { PermissionService } from '../../../core/permissions/permission.service';
+import { ClientsApi } from '../../../core/services/clients.api';
 import { OrdersApi } from '../../../core/services/orders.api';
 import { PageHeading } from '../../../shared/components/page-heading/page-heading';
 import { ErrorState, Skeleton } from '../../../shared/components/ui/feedback/feedback';
@@ -42,7 +43,13 @@ import { listParams, parseOrdersQuery } from '../order-view';
           <a [routerLink]="['/commandes', result.data.id]" [queryParams]="context()">Retour à la commande</a>
         </section>
       } @else {
-        <app-order-editor [order]="result.data ?? undefined" (saved)="complete($event)" (cancel)="back()" />
+        @let selected = preselection();
+        @if (selected?.loading) {
+          <section class="surface"><ui-skeleton kind="form" label="Chargement du client" /></section>
+        } @else {
+          @if (selected?.error) { <p class="ui-secondary" role="status">Client présélectionné indisponible. Choisissez un client dans le formulaire.</p> }
+          <app-order-editor [order]="result.data ?? undefined" [initialClient]="selected?.data" (saved)="complete($event)" (cancel)="back()" />
+        }
       }
 
       <ui-confirm-dialog #discard title="Abandonner les modifications ?"
@@ -55,6 +62,7 @@ export class OrderEditorPage {
   private readonly document = inject(DOCUMENT);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly clients = inject(ClientsApi);
   private readonly api = inject(OrdersApi);
   private readonly toasts = inject(ToastService);
   private readonly permissions = inject(PermissionService);
@@ -77,6 +85,12 @@ export class OrderEditorPage {
       ? loadOrderData(this.api.get(id))
       : of<OrderLoad<Order | null>>({ loading: false, error: new ApiError(404, 'Cette commande est indisponible.') });
   })), { initialValue: { loading: true, data: undefined, error: undefined } });
+
+  protected readonly preselection = toSignal(this.route.queryParamMap.pipe(
+    map(params => params.get('clientId')), distinctUntilChanged(),
+    switchMap(value => !this.editing && this.permissions.can('clients.read') && value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value))
+      ? loadOrderData(this.clients.get(Number(value))) : of(undefined)),
+  ));
 
   constructor() {
     effect(onCleanup => {

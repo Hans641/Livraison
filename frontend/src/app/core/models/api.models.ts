@@ -53,7 +53,13 @@ export interface Client extends ClientRequest {
   id: number;
   email: string | null;
   adresseParDefaut: string | null;
+  orderCount?: number | null;
+  lastOrder?: string | null;
 }
+
+export interface ClientSummary { clients: number; withOrders: number; recentClients: number; orders: number }
+export interface ClientMetrics { byStatus: Partial<Record<OrderStatus, number>>; lastOrder: string | null; orderValue: number | null }
+export interface ClientSearch { recherche?: string; withOrders?: boolean; withEmail?: boolean }
 
 export interface DelivererRequest {
   nom: string;

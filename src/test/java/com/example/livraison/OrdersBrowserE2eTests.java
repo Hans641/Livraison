@@ -76,6 +76,7 @@ class OrdersBrowserE2eTests {
                 .zoneActivite("Secteur Sud").statut(StatutLivreur.DISPONIBLE).capaciteMaximale(10.0).build());
         runBrowser("scripts/tracking.browser.mjs", password);
         runBrowser("scripts/deliverers.browser.mjs", password);
+        runBrowser("scripts/clients.browser.mjs", password);
     }
 
     private void runBrowser(String script, String password) throws Exception {

@@ -25,7 +25,7 @@ import { loadOrderData } from '../order-loading';
       @if (client.adresseParDefaut) { <p class="ui-caption">{{ client.adresseParDefaut }}</p> }
     } @else {
       <ui-form-field controlId="order-clientId" label="Rechercher un client" [error]="error()"
-        description="Saisissez un nom ou un numéro de téléphone, puis sélectionnez un résultat.">
+        description="Saisissez un nom, un numéro de téléphone ou une adresse électronique, puis sélectionnez un résultat.">
         <ui-search><input type="search" uiSearchInput [formControl]="search" /></ui-search>
       </ui-form-field>
       @if (state(); as result) {
@@ -75,8 +75,8 @@ export class ClientSelector {
           startWith(0),
           switchMap(page => {
             this.requestedPage = page;
-            return loadOrderData<Page<Client>>(this.api.list({
-              recherche, page, size: 5, sort: ['nom,asc', 'id,asc'],
+            return loadOrderData<Page<Client>>(this.api.search({ recherche }, {
+              page, size: 5, sort: ['nom,asc', 'id,asc'],
             }));
           }),
         )),

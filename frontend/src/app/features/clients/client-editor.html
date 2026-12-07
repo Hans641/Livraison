@@ -1,0 +1,35 @@
+<div class="client-page ui-stack">
+  <app-page-heading [title]="editing ? 'Modifier le client' : 'Nouveau client'" description="Renseignez les coordonnées du client." />
+  @let result = state();
+  @if (result.loading) {
+    <div class="surface client-card"><ui-skeleton kind="form" label="Chargement du client" /></div>
+  } @else if (result.error; as error) {
+    <ui-error-state [title]="error.status === 404 ? 'Client introuvable' : 'Formulaire indisponible'" [message]="error.message"
+      [retryable]="error.status !== 404 && error.status !== 403" (retry)="reload()" />
+    <a routerLink="/clients">Retour aux clients</a>
+  } @else {
+    <form class="surface client-card client-form ui-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h2 class="ui-section-title">Coordonnées</h2>
+      <fieldset [disabled]="saving()" class="client-grid">
+        @for (field of fields; track field.key) {
+          @let required = field.key === 'nom' || field.key === 'telephone';
+          <ui-form-field [controlId]="'client-' + field.key" [label]="field.label" [required]="required" [error]="fieldError(field.key)">
+            <input uiInput type="text" [attr.inputmode]="field.type === 'text' ? null : field.type"
+              [formControlName]="field.key" maxlength="255" [required]="required" />
+          </ui-form-field>
+        }
+      </fieldset>
+      @if (problem()) {
+        <div data-editor-error tabindex="-1"><ui-alert title="Enregistrement impossible" tone="danger">{{ problem() }}</ui-alert></div>
+      }
+      <div class="ui-cluster">
+        <button uiButton variant="outline" [disabled]="saving()" (click)="close()">Annuler</button>
+        <button uiButton type="submit" variant="primary" [loading]="saving()" [disabled]="editing && !changed()">
+          {{ editing ? 'Enregistrer les modifications' : 'Créer le client' }}
+        </button>
+      </div>
+    </form>
+  }
+  <ui-confirm-dialog #discard title="Abandonner les modifications ?" description="Les informations saisies seront perdues."
+    actionLabel="Abandonner" (closed)="decide($event)" />
+</div>

@@ -13,7 +13,8 @@ import { FormField, NativeControl } from '../../shared/components/ui/forms/form-
 import { StatCard } from '../../shared/components/ui/stat-card/stat-card';
 import { loadOrderData } from '../commandes/order-loading';
 import { formatAmount, formatDate, parseDate } from '../commandes/order-view';
-import { compare, DashboardApi, periods, type DateFilter, type Period } from './dashboard-data';
+import { compare, DashboardApi } from './dashboard-data';
+import { periods, type DateFilter, type Period } from '../../shared/analytics/periods';
 import { DashboardChart } from './dashboard-chart';
 import { DashboardOperations } from './dashboard-operations';
 

@@ -4,7 +4,6 @@ import com.example.livraison.dto.request.IncidentSearch;
 import com.example.livraison.dto.response.DashboardActivity;
 import com.example.livraison.dto.response.DashboardPulse;
 import com.example.livraison.entity.enums.StatutCommande;
-import com.example.livraison.exception.InvalidOperationException;
 import com.example.livraison.repository.ClientRepository;
 import com.example.livraison.repository.CommandeRepository;
 import com.example.livraison.repository.IncidentRepository;
@@ -17,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -35,25 +33,10 @@ public class DashboardService {
 
     public DashboardActivity activity(String period, LocalDate customFrom, LocalDate customTo) {
         var today = LocalDate.now();
-        var month = today.withDayOfMonth(1);
-        var range = switch (period) {
-            case "today" -> new Range(today, today);
-            case "week" -> new Range(today.minusDays(6), today);
-            case "lastMonth" -> new Range(month.minusMonths(1), month.minusDays(1));
-            case "month" -> new Range(month, today);
-            case "days30" -> new Range(today.minusDays(29), today);
-            case "custom" -> new Range(customFrom, customTo);
-            default -> throw new InvalidOperationException("Période inconnue.");
-        };
-        if (range.from() == null || range.to() == null || range.from().isAfter(range.to())
-                || range.from().getYear() < 1001 || range.to().isAfter(today)
-                || ChronoUnit.DAYS.between(range.from(), range.to()) >= 93) {
-            throw new InvalidOperationException("Choisissez une période valide de 93 jours au maximum.");
-        }
-        var end = range.to().plusDays(1).atStartOfDay();
-        var start = range.from().atStartOfDay();
-        long duration = ChronoUnit.DAYS.between(range.from(), range.to()) + 1;
-        var previousStart = range.from().minusDays(duration);
+        var range = ReportingPeriod.select(period, customFrom, customTo, today, 93);
+        var end = range.end();
+        var start = range.start();
+        var previousStart = range.reference("previous", null, null, today).from();
         var created = counts(orders.createdByDay(previousStart.atStartOfDay(), end));
         var delivered = counts(orders.deliveredByDay(previousStart.atStartOfDay(), end));
         var days = range.from().datesUntil(range.to().plusDays(1))
@@ -96,5 +79,4 @@ public class DashboardService {
         return counts.entrySet().stream().filter(entry -> entry.getKey().isBefore(start)).mapToLong(Map.Entry::getValue).sum();
     }
 
-    private record Range(LocalDate from, LocalDate to) {}
 }

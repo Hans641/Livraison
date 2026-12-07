@@ -8,5 +8,8 @@ public enum StatutCommande {
     LIVREE,
     ANNULEE,
     ECHEC_LIVRAISON,
-    RETOURNEE
+    RETOURNEE;
+
+    public static final java.util.List<StatutCommande> A_SUIVRE =
+            java.util.List.of(CREEE, ASSIGNEE, PRISE_EN_CHARGE, EN_TRANSIT);
 }

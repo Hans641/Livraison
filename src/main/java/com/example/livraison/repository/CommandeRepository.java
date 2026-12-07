@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,43 @@ public interface CommandeRepository extends JpaRepository<Commande, Long>, JpaSp
 
     @Query("select c.statut as status, count(c) as total from Commande c group by c.statut")
     List<StatusCount> countGroupedByStatus();
+
+    interface DayCount {
+        LocalDate getDay();
+        long getTotal();
+    }
+
+    @Query("""
+            select cast(c.dateCreation as LocalDate) as day, count(c) as total from Commande c
+            where c.dateCreation >= :from and c.dateCreation < :to group by cast(c.dateCreation as LocalDate)
+            """)
+    List<DayCount> createdByDay(LocalDateTime from, LocalDateTime to);
+
+    @Query("""
+            select cast(c.dateLivraisonEffective as LocalDate) as day, count(c) as total from Commande c
+            where c.statut = LIVREE and c.dateLivraisonEffective >= :from and c.dateLivraisonEffective < :to
+            group by cast(c.dateLivraisonEffective as LocalDate)
+            """)
+    List<DayCount> deliveredByDay(LocalDateTime from, LocalDateTime to);
+
+    @Query("""
+            select c.statut as status, count(c) as total from Commande c
+            where c.dateCreation >= :from and c.dateCreation < :to group by c.statut
+            """)
+    List<StatusCount> countStatusesBetween(LocalDateTime from, LocalDateTime to);
+
+    interface ValueTotals {
+        Double getTotal();
+        Double getAverage();
+    }
+
+    @Query("""
+            select sum(c.prix) as total, avg(c.prix) as average from Commande c
+            where c.dateCreation >= :from and c.dateCreation < :to
+            """)
+    ValueTotals orderValues(LocalDateTime from, LocalDateTime to);
+
+    long countByStatutInAndDatePrevueBefore(List<StatutCommande> statuses, LocalDateTime now);
 
     interface DelivererCount {
         Long getDelivererId();

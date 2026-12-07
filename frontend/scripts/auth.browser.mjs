@@ -87,7 +87,7 @@ try {
   assert.equal(refused.status(), 403);
   assert.equal((await refused.json()).code, 'ACCESS_DENIED');
   await go('/connexion?retour=' + encodeURIComponent('//autre.example'));
-  await heading('Vue d’ensemble');
+  await heading('Tableau de bord');
 
   await page.waitForTimeout((sessionSeconds + 1) * 1000);
   await page.reload();
@@ -96,7 +96,7 @@ try {
   await usernameField.fill(E2E_AUTH_USERNAME);
   await passwordField.fill(E2E_AUTH_PASSWORD);
   await submit().click();
-  await heading('Vue d’ensemble');
+  await heading('Tableau de bord');
   const beforeLogout = await page.context().cookies(cookieOrigin);
   const tokenBeforeLogout = beforeLogout.find(cookie => cookie.name === 'XSRF-TOKEN');
   const sessionBeforeLogout = beforeLogout.find(cookie => cookie.name === 'JSESSIONID');

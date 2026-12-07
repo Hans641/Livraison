@@ -19,6 +19,7 @@ import { StatusBadge } from '../../../shared/components/ui/status-badge/status-b
 import { OrderActions } from '../components/order-actions';
 import { OrderStatusBadge } from '../components/order-status';
 import { OrderSummaryCards } from '../components/order-summary';
+import { lastDeliveryEvent } from '../../suivi/components/delivery-events';
 import { loadOrderData } from '../order-loading';
 import {
   formatAmount, formatDate, isReference, listParams, listRequest, orderPriorities, orderStatuses,
@@ -40,11 +41,13 @@ export class OrdersList {
   private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
   private readonly refreshes = new BehaviorSubject(0);
 
-  protected readonly financials = computed(() => this.permissions.can('finance.read'));
+  protected readonly tracking = this.route.snapshot.data['section'] === 'tracking';
+  protected readonly sectionPath = this.tracking ? '/suivi' : '/commandes';
+  protected readonly financials = computed(() => !this.tracking && this.permissions.can('finance.read'));
   protected readonly query = computed(() => parseOrdersQuery(this.params(), this.financials()));
   protected readonly reference = computed(() => this.query().reference ?? '');
   protected readonly createIcon = Plus;
-  protected readonly canCreate = computed(() => this.permissions.can('orders.create'));
+  protected readonly canCreate = computed(() => !this.tracking && this.permissions.can('orders.create'));
   protected editOrder(id: number): void {
     void this.router.navigate(['/commandes', id, 'modifier'], { queryParams: this.context() });
   }
@@ -96,6 +99,11 @@ export class OrdersList {
     { key: 'destination', label: 'Destination', template: this.deliveryCell() },
     { key: 'livreur', label: 'Livreur', value: row => row.nomLivreur ?? 'Non attribué' },
     { key: 'datePrevue', label: 'Livraison prévue', sortable: true, value: row => formatDate(row.datePrevue) },
+    ...(this.tracking ? [
+      { key: 'priorite', label: 'Priorité', value: (row: Order) => priorities[row.priorite] },
+      { key: 'dateAssignation', label: 'Attribution', value: (row: Order) => formatDate(row.dateAssignation, true) },
+      { key: 'lastEvent', label: 'Dernier jalon', value: (row: Order) => formatDate(lastDeliveryEvent(row)?.date, true) },
+    ] : []),
     { key: 'statut', label: 'Statut', sortable: true, template: this.statusCell() },
     ...(this.financials() ? [{ key: 'prix', label: 'Montant', numeric: true, sortable: true, value: (row: Order) => formatAmount(row.prix) }] : []),
     { key: 'actions', label: 'Actions', template: this.actionCell() },
@@ -164,6 +172,6 @@ export class OrdersList {
   }
 
   protected openDetails(id: number): void {
-    void this.router.navigate(['/commandes', id], { queryParams: this.context() });
+    void this.router.navigate([this.sectionPath, id], { queryParams: this.context() });
   }
 }

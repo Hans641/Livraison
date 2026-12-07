@@ -2,8 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { apiParams } from '../http/api-params';
 import { ApiService } from '../http/api.service';
 import type {
-  CreateOrderRequest, DeliveryProof, DeliveryProofRequest, Incident, IncidentRequest,
-  Order, OrderEstimateRequest, OrderListRequest, OrderSummary, Page, UpdateOrderRequest,
+  AssignmentCandidate, CreateOrderRequest, DeliveryProof, DeliveryProofRequest, Incident, IncidentRequest,
+  Order, OrderEstimateRequest, OrderListRequest, OrderSummary, Page, PageQuery, UpdateOrderRequest,
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -32,6 +32,14 @@ export class OrdersApi {
 
   update(id: number, body: UpdateOrderRequest) {
     return this.api.put<Order>(`/orders/${id}`, body);
+  }
+
+  assignmentCandidates(id: number, query: PageQuery & { recherche?: string }) {
+    return this.api.get<Page<AssignmentCandidate>>(`/orders/${id}/assignment-candidates`, apiParams({ ...query }));
+  }
+
+  incidents(id: number, query: PageQuery = {}) {
+    return this.api.get<Page<Incident>>(`/orders/${id}/incidents`, apiParams({ ...query }));
   }
 
   assign(id: number, livreurId?: number) {

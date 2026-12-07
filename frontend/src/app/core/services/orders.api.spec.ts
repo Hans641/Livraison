@@ -55,6 +55,18 @@ it('encode les paramètres Spring et respecte les contrats des ressources de com
     expect(updateCall.request.body).toEqual(fields);
     updateCall.flush({ id: 42, ...fields });
     await expect(update).resolves.toMatchObject({ id: 42, adresseLivraison: 'Dépôt B' });
+    const candidates = firstValueFrom(api.assignmentCandidates(42, { recherche: 'Cyclo', page: 1, size: 5 }));
+    const candidatesCall = http.expectOne(({ url }) => url === '/api/orders/42/assignment-candidates');
+    expect(candidatesCall.request.params.get('recherche')).toBe('Cyclo');
+    expect(candidatesCall.request.params.get('page')).toBe('1');
+    candidatesCall.flush({ content: [{ id: 9, nom: 'Cyclo' }], totalElements: 6 });
+    await expect(candidates).resolves.toMatchObject({ content: [{ id: 9 }] });
+
+    const assigned = firstValueFrom(api.assign(42, 9));
+    const assignment = http.expectOne({ method: 'POST', url: '/api/orders/42/assign' });
+    expect(assignment.request.body).toEqual({ livreurId: 9 });
+    assignment.flush({ id: 42, statut: 'ASSIGNEE' });
+    await expect(assigned).resolves.toMatchObject({ statut: 'ASSIGNEE' });
     http.verify();
   } finally {
     injector.destroy();

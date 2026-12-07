@@ -1,5 +1,6 @@
 <div class="orders-page">
-  <app-page-heading title="Commandes" description="Consultez vos commandes et suivez leur avancement.">
+  <app-page-heading [title]="tracking ? 'Suivi des livraisons' : 'Commandes'"
+    [description]="tracking ? 'Attribuez les commandes et consultez leur progression.' : 'Consultez vos commandes et suivez leur avancement.'">
     <div page-actions class="ui-cluster">
       <button uiButton variant="outline" [icon]="refreshIcon" [loading]="results().loading"
         (click)="refresh()">Actualiser</button>
@@ -11,16 +12,16 @@
     </div>
   </app-page-heading>
 
-  <section aria-label="Statistiques des commandes" class="ui-stack">
-    <app-order-summary [summary]="summary().data" [loading]="summary().loading" />
+  <section [attr.aria-label]="tracking ? 'Statistiques de suivi' : 'Statistiques des commandes'" class="ui-stack">
+    <app-order-summary [tracking]="tracking" [summary]="summary().data" [loading]="summary().loading" />
     @if (summary().error) {
       <ui-alert tone="warning" title="Indicateurs indisponibles">Actualisez la page pour réessayer.</ui-alert>
     }
   </section>
 
-  <section aria-labelledby="orders-results-title" class="surface orders-results">
+  <section aria-labelledby="orders-results-title" class="surface orders-results" [class.tracking-results]="tracking">
     <div class="orders-toolbar">
-      <h2 class="ui-section-title" id="orders-results-title">Toutes les commandes</h2>
+      <h2 class="ui-section-title" id="orders-results-title">{{ tracking ? 'Toutes les livraisons' : 'Toutes les commandes' }}</h2>
       <ui-filter-bar>
         <div filter-controls class="orders-controls">
           <ui-search class="orders-search">
@@ -55,7 +56,7 @@
     </div>
 
     <ng-template #referenceCell let-order>
-      <a class="orders-reference" [routerLink]="['/commandes', order.id]" [queryParams]="context()">{{ order.numero }}</a>
+      <a class="orders-reference" [routerLink]="[sectionPath, order.id]" [queryParams]="context()">{{ order.numero }}</a>
     </ng-template>
     <ng-template #deliveryCell let-order>
       <span class="orders-destination" [title]="order.adresseLivraison">{{ order.adresseLivraison }}</span>
@@ -63,12 +64,12 @@
     </ng-template>
     <ng-template #statusCell let-order><app-order-status [status]="order.statut" /></ng-template>
     <ng-template #actionCell let-order>
-      <app-order-actions [order]="order" [compact]="true" [includeDetails]="true"
+      <app-order-actions [order]="order" [compact]="true" [includeDetails]="true" [showEditing]="!tracking"
         (detailsRequested)="openDetails(order.id)" (editRequested)="editOrder(order.id)" (changed)="refresh()" />
     </ng-template>
 
     @let state = results();
-    <ui-data-table label="Liste des commandes" [columns]="columns()" [rows]="state.data?.content ?? []"
+    <ui-data-table [label]="tracking ? 'Liste des livraisons' : 'Liste des commandes'" [columns]="columns()" [rows]="state.data?.content ?? []"
       [rowKey]="identify" [sort]="sort()" [loading]="state.loading" [error]="state.error?.message ?? null"
       [emptyLabel]="reference() || filterCount() ? 'Aucune commande ne correspond à ces critères' : 'Aucune commande enregistrée'"
       (sortChange)="changeSort($event)" (retry)="refresh()" />

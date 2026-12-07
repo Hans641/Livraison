@@ -114,11 +114,15 @@ export interface AuthenticatedUser {
   role: Role;
 }
 
+export type AssignmentCandidate = Pick<Deliverer, 'id' | 'nom' | 'statut' | 'zoneActivite' | 'vehicule' | 'capaciteMaximale'>;
+
 export interface OrderSummary {
   total: number;
   pending: number;
   inProgress: number;
   delivered: number;
+  assigned: number;
+  moving: number;
 }
 
 export interface OrderListRequest extends PageQuery {

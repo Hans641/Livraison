@@ -11,7 +11,7 @@ public class AngularController {
     @GetMapping({
             "/app", "/app/", "/app/connexion", "/app/dashboard",
             "/app/commandes", "/app/commandes/nouvelle", "/app/commandes/{id:[0-9]+}",
-            "/app/commandes/{id:[0-9]+}/modifier", "/app/suivi", "/app/clients",
+            "/app/commandes/{id:[0-9]+}/modifier", "/app/suivi", "/app/suivi/{id:[0-9]+}", "/app/clients",
             "/app/livreurs", "/app/livreurs/nouveau", "/app/livreurs/{id:[0-9]+}/modifier",
             "/app/incidents", "/app/statistiques", "/app/acces-refuse"
     })

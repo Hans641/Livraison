@@ -63,17 +63,19 @@ public class OrderQueryService {
     public OrderSummary summary() {
         long total = 0;
         long pending = 0;
-        long inProgress = 0;
         long delivered = 0;
+        long assigned = 0;
+        long moving = 0;
         for (var count : orders.countGroupedByStatus()) {
             total += count.getTotal();
             switch (count.getStatus()) {
                 case CREEE -> pending += count.getTotal();
-                case ASSIGNEE, PRISE_EN_CHARGE, EN_TRANSIT -> inProgress += count.getTotal();
+                case ASSIGNEE -> assigned += count.getTotal();
+                case PRISE_EN_CHARGE, EN_TRANSIT -> moving += count.getTotal();
                 case LIVREE -> delivered += count.getTotal();
                 default -> { }
             }
         }
-        return new OrderSummary(total, pending, inProgress, delivered);
+        return new OrderSummary(total, pending, assigned + moving, delivered, assigned, moving);
     }
 }

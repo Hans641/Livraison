@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Eye, Pencil } from 'lucide-angular';
+import { Eye, Pencil, UserRoundPlus } from 'lucide-angular';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiError } from '../../../core/http/api-error';
 import type { DeliveryProof, Order } from '../../../core/models/api.models';
@@ -12,16 +12,20 @@ import { ConfirmDialog } from '../../../shared/components/ui/overlays/confirm-di
 import { DropdownMenu, type MenuItem } from '../../../shared/components/ui/overlays/dropdown-menu';
 import { Modal } from '../../../shared/components/ui/overlays/modal';
 import { ToastService } from '../../../shared/components/ui/overlays/toast';
+import { AssignmentDialog } from '../../suivi/components/assignment-dialog';
 import { editableOrder } from '../order-form-model';
 import { actionDefinitions, availableActions, type OrderAction } from './order-action-policy';
 
 @Component({
   selector: 'app-order-actions',
-  imports: [DropdownMenu, ConfirmDialog, Modal, Button, FormField, NativeControl, ReactiveFormsModule],
+  imports: [AssignmentDialog, DropdownMenu, ConfirmDialog, Modal, Button, FormField, NativeControl, ReactiveFormsModule],
   template: `
     @if (items().length) {
       <ui-dropdown-menu [label]="'Actions pour ' + order().numero" [items]="items()"
         [iconOnly]="compact()" [loading]="busy()" (selected)="choose($event)" />
+      @if (allowed().includes('assign')) {
+        <app-assignment-dialog [order]="order()" (changed)="changed.emit()" />
+      }
       <ui-confirm-dialog #confirmation
         title="Confirmer l’action" [description]="actionLabel() + ' · ' + order().numero + '. Confirmer la modification ?'"
         (closed)="confirm($event)" />
@@ -46,11 +50,13 @@ export class OrderActions {
   private readonly api = inject(OrdersApi);
   private readonly toasts = inject(ToastService);
   private readonly confirmation = viewChild('confirmation', { read: ConfirmDialog });
+  private readonly assignment = viewChild(AssignmentDialog);
   private readonly proofDialog = viewChild('proofDialog', { read: Modal });
   private readonly pending = signal<OrderAction | null>(null);
 
   readonly order = input.required<Order>();
   readonly compact = input(false);
+  readonly showEditing = input(true);
   readonly includeDetails = input(false);
   readonly editRequested = output<void>();
   readonly detailsRequested = output<void>();
@@ -61,10 +67,11 @@ export class OrderActions {
     comment: new FormControl('', { nonNullable: true }),
   });
   protected readonly allowed = computed(() => availableActions(this.order().statut, permission => this.permissions.can(permission)));
-  protected readonly canEdit = computed(() => editableOrder(this.order().statut) && this.permissions.can('orders.update'));
+  protected readonly canEdit = computed(() => this.showEditing() && editableOrder(this.order().statut) && this.permissions.can('orders.update'));
   protected readonly items = computed<readonly MenuItem[]>(() => [
     ...(this.includeDetails() ? [{ id: 'details', label: 'Consulter les détails', icon: Eye }] : []),
     ...(this.canEdit() ? [{ id: 'edit', label: 'Modifier la commande', icon: Pencil }] : []),
+    ...(this.allowed().includes('assign') ? [{ id: 'manual', label: 'Attribuer manuellement', icon: UserRoundPlus }] : []),
     ...this.allowed().map(id => ({ id, ...actionDefinitions[id] })),
   ]);
   protected readonly actionLabel = computed(() => {
@@ -80,6 +87,10 @@ export class OrderActions {
     }
     if (id === 'edit' && this.canEdit()) {
       this.editRequested.emit();
+      return;
+    }
+    if (id === 'manual') {
+      this.assignment()?.open();
       return;
     }
     const action = this.allowed().find(candidate => candidate === id);
@@ -115,14 +126,23 @@ export class OrderActions {
     this.busy.set(true);
     if (action === 'deliver') this.proof.disable();
     try {
-      await firstValueFrom(this.request(action, this.order().id));
+      const response = await firstValueFrom(this.request(action, this.order().id));
       this.proofDialog()?.close();
-      this.toasts.show({ title: 'Commande mise à jour', tone: 'success' });
+      if (action === 'assign' && 'nomLivreur' in response) {
+        this.toasts.show({ title: 'Attribution automatique réussie', description: response.nomLivreur ?? undefined, tone: 'success' });
+      } else if (action === 'deliver' && 'codeConfirmation' in response) {
+        this.toasts.show({ title: 'Livraison confirmée', description: 'Code de confirmation : ' + response.codeConfirmation, tone: 'success' });
+      } else {
+        this.toasts.show({ title: 'Commande mise à jour', tone: 'success' });
+      }
       this.changed.emit();
     } catch (error) {
       if (!(error instanceof ApiError && (error.status === 401 || error.code === 'CSRF_REJECTED'))) {
         this.toasts.show({ title: 'Action impossible', description: error instanceof ApiError
           ? error.message : 'La modification n’a pas pu être confirmée.', tone: 'danger' });
+      }
+      if (error instanceof ApiError && (error.status === 409 || error.status === 400 || (action === 'assign' && error.status === 422))) {
+        this.changed.emit();
       }
     } finally {
       if (action === 'deliver') this.proof.enable();

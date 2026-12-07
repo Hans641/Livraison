@@ -1,14 +1,26 @@
 import { inject, Injectable } from '@angular/core';
 import { apiParams } from '../http/api-params';
 import { ApiService } from '../http/api.service';
-import type { Deliverer, DelivererRequest, DelivererStatus, Page, PageQuery } from '../models/api.models';
+import type { Deliverer, DelivererRequest, DelivererStatus, DelivererSummary, DelivererPerformance, Order, OrderStatus, Page, PageQuery } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
 export class DeliverersApi {
   private readonly api = inject(ApiService);
 
-  list(query: PageQuery & { statut?: DelivererStatus } = {}) {
+  list(query: PageQuery & { statut?: DelivererStatus; recherche?: string; zone?: string; vehicule?: string } = {}) {
     return this.api.get<Page<Deliverer>>('/deliverers', apiParams({ ...query }));
+  }
+
+  summary() {
+    return this.api.get<DelivererSummary>('/deliverers/summary');
+  }
+
+  performance(id: number) {
+    return this.api.get<DelivererPerformance>(`/deliverers/${id}/performance`);
+  }
+
+  orders(id: number, query: PageQuery & { active: boolean; status?: OrderStatus; from?: string; to?: string }) {
+    return this.api.get<Page<Order>>(`/deliverers/${id}/orders`, apiParams({ ...query }));
   }
 
   available() {

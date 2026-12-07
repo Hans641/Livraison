@@ -1,0 +1,58 @@
+<div class="courier-page ui-stack">
+  <app-page-heading title="Livreurs" description="Consultez la disponibilité de l’équipe et ses commandes.">
+    <div page-actions class="ui-cluster">
+      <button uiButton variant="outline" [icon]="refreshIcon" (click)="refresh()">Actualiser</button>
+      @if (permissions.can('deliverers.manage')) {
+        <a routerLink="/livreurs/nouveau" [queryParams]="context()" class="ui-button" data-variant="primary">Nouveau livreur</a>
+      }
+    </div>
+  </app-page-heading>
+  <section class="courier-stats" aria-label="Statistiques des livreurs">
+    @for (card of cards; track card.key) {
+      @let data = summary().data;
+      <ui-stat-card [label]="card.label" [icon]="card.icon" [loading]="summary().loading"
+        [value]="data ? (card.key === 'unavailable' ? data.unavailable + data.paused : data[card.key]) : null" />
+    }
+  </section>
+  @if (summary().error) { <ui-alert title="Indicateurs indisponibles" tone="warning">Actualisez la page pour réessayer.</ui-alert> }
+  <section class="surface courier-table">
+    <div class="courier-card ui-stack">
+      <h2 class="ui-section-title">Équipe de livraison</h2>
+      <ui-filter-bar>
+        <form filter-controls class="ui-cluster" [formGroup]="filters" (ngSubmit)="apply()">
+          <ui-search><input type="search" uiSearchInput aria-label="Rechercher un livreur par nom"
+            placeholder="Rechercher par nom" maxlength="100" [formControl]="search" /></ui-search>
+          <ui-form-field controlId="courier-filter-status" label="Disponibilité">
+            <select uiInput formControlName="statut"><option value="">Tous les statuts</option>
+              @for (status of statuses; track status) { <option [value]="status">{{ badges[status].label }}</option> }
+            </select>
+          </ui-form-field>
+          <ui-form-field controlId="courier-filter-zone" label="Zone">
+            <input uiInput formControlName="zone" maxlength="100" />
+          </ui-form-field>
+          <ui-form-field controlId="courier-filter-vehicle" label="Véhicule">
+            <input uiInput formControlName="vehicule" maxlength="100" />
+          </ui-form-field>
+          <button uiButton type="submit" variant="outline">Filtrer</button>
+          @if (query().recherche || query().statut || query().zone || query().vehicule) {
+            <button uiButton variant="ghost" (click)="reset()">Réinitialiser</button>
+          }
+        </form>
+      </ui-filter-bar>
+    </div>
+    <ng-template #identity let-row><a class="courier-link ui-cluster" [routerLink]="['/livreurs', row.id]" [queryParams]="context()"><span class="courier-avatar" aria-hidden="true">{{ initials(row.nom) }}</span>{{ row.nom }}</a></ng-template>
+    <ng-template #badge let-row><ui-status-badge [label]="badgeFor(row.statut).label" [tone]="badgeFor(row.statut).tone" /></ng-template>
+    <ng-template #actions let-row>
+      <ui-dropdown-menu [label]="'Actions pour ' + row.nom" [iconOnly]="true" [items]="menu()"
+        (selected)="open(row.id, $event)" />
+    </ng-template>
+    @let result = state();
+    <ui-data-table label="Liste des livreurs" [columns]="columns()" [rows]="result.data?.content ?? []" [rowKey]="identify"
+      [loading]="result.loading" [error]="result.error?.message ?? null" [emptyLabel]="query().recherche || query().statut || query().zone || query().vehicule ? 'Aucun livreur pour ces critères' : 'Aucun livreur enregistré'"
+      [sort]="{ key: query().sort, direction: query().direction }" (sortChange)="sort($event)" (retry)="refresh()" />
+    @if (result.data; as page) {
+      <div class="courier-card"><ui-pagination [pageIndex]="page.number" [pageSize]="page.size" [totalItems]="page.totalElements"
+        [pageSizes]="sizes" (pageChange)="update({ page: $event })" (pageSizeChange)="update({ size: $event, page: 0 })" /></div>
+    }
+  </section>
+</div>

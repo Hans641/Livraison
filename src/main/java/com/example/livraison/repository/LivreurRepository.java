@@ -14,6 +14,14 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.List;
 
 public interface LivreurRepository extends JpaRepository<Livreur, Long>, JpaSpecificationExecutor<Livreur> {
+    interface StatusCount {
+        StatutLivreur getStatus();
+        long getTotal();
+    }
+
+    @Query("select l.statut as status, count(l) as total from Livreur l group by l.statut")
+    List<StatusCount> countGroupedByStatus();
+
     @Query("""
             select l from Livreur l
             where l.statut = :available and l.capaciteMaximale >= :weight

@@ -1,0 +1,53 @@
+<div class="courier-page ui-stack">
+  <app-page-heading [title]="editing ? 'Modifier le livreur' : 'Nouveau livreur'"
+    description="Renseignez son profil, son véhicule et sa disponibilité." />
+  @let result = state();
+  @if (result.loading) {
+    <div class="surface courier-card"><ui-skeleton kind="form" label="Chargement du livreur" /></div>
+  } @else if (result.error; as error) {
+    <ui-error-state [title]="error.status === 404 ? 'Livreur introuvable' : 'Formulaire indisponible'" [message]="error.message"
+      [retryable]="error.status !== 404 && error.status !== 403" (retry)="reload()" />
+    <a routerLink="/livreurs" [queryParams]="context()">Retour aux livreurs</a>
+  } @else {
+    <form class="surface courier-card courier-form ui-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h2 class="ui-section-title">Profil du livreur</h2>
+      <fieldset [disabled]="saving()" class="courier-grid">
+        @for (field of fields; track field.key) {
+          <ui-form-field [controlId]="'courier-' + field.key" [label]="field.label" [required]="true" [error]="fieldError(field.key)">
+            <input uiInput type="text" [attr.inputmode]="field.type === 'tel' ? 'tel' : null" [formControlName]="field.key" maxlength="255" required />
+          </ui-form-field>
+        }
+        <ui-form-field controlId="courier-capacity" label="Capacité maximale (kg)" [required]="true"
+          description="Poids maximal d’un colis pour ce livreur." [error]="fieldError('capaciteMaximale')">
+          <input uiInput type="number" step="any" inputmode="decimal" formControlName="capaciteMaximale" required />
+        </ui-form-field>
+        <ui-form-field controlId="courier-status" label="Disponibilité" [required]="true" [error]="fieldError('statut')">
+          <select uiInput formControlName="statut" required>
+            @for (status of statuses; track status) {
+              <option [value]="status" [disabled]="result.data?.statut === 'EN_LIVRAISON' && status === 'INDISPONIBLE'">
+                {{ badges[status].label }}
+              </option>
+            }
+          </select>
+        </ui-form-field>
+      </fieldset>
+      @if (result.data?.chargeActuelle) {
+        <ui-alert title="Commandes actives" tone="warning">Un changement de statut ou de capacité affecte les prochaines attributions. Les associations existantes sont conservées.</ui-alert>
+      }
+      @if (problem()) {
+        <div data-editor-error tabindex="-1"><ui-alert title="Enregistrement impossible" tone="danger">{{ problem() }}</ui-alert></div>
+      }
+      <div class="ui-cluster">
+        <button uiButton variant="outline" [disabled]="saving()" (click)="close()">Annuler</button>
+        <button uiButton type="submit" variant="primary" [loading]="saving()" [disabled]="editing && !changed()">
+          {{ editing ? 'Enregistrer les modifications' : 'Créer le livreur' }}
+        </button>
+      </div>
+    </form>
+  }
+  <ui-confirm-dialog #discard title="Abandonner les modifications ?" description="Les informations saisies seront perdues."
+    actionLabel="Abandonner" (closed)="decide($event)" />
+  <ui-confirm-dialog #confirmStatus title="Changer la disponibilité ?"
+    description="Le nouveau statut sera appliqué aux prochaines attributions."
+    actionLabel="Confirmer le changement" (closed)="$event && save(true)" />
+</div>

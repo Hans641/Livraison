@@ -60,6 +60,29 @@ public class OrderQueryService {
         return orders.findAll(spec, pageable).map(mapper::toResponse);
     }
 
+    public Page<CommandeResponse> forDeliverer(Long id, boolean active, StatutCommande status,
+                                              LocalDate from, LocalDate to, Pageable pageable) {
+        if (to != null && (to.equals(LocalDate.MAX) || from != null && to.isBefore(from))) {
+            throw new InvalidOperationException("La période de livraison effective est invalide.");
+        }
+        var operational = java.util.List.of(StatutCommande.ASSIGNEE, StatutCommande.PRISE_EN_CHARGE, StatutCommande.EN_TRANSIT);
+        Specification<Commande> spec = (root, query, cb) -> {
+            if (query.getResultType() == Commande.class) {
+                root.fetch("client", JoinType.INNER);
+                root.fetch("livreur", JoinType.INNER);
+            }
+            var filters = new ArrayList<Predicate>();
+            filters.add(cb.equal(root.get("livreur").get("id"), id));
+            var inProgress = root.get("statut").in(operational);
+            filters.add(active ? inProgress : cb.not(inProgress));
+            if (status != null) filters.add(cb.equal(root.get("statut"), status));
+            if (from != null) filters.add(cb.greaterThanOrEqualTo(root.get("dateLivraisonEffective"), from.atStartOfDay()));
+            if (to != null) filters.add(cb.lessThan(root.get("dateLivraisonEffective"), to.plusDays(1).atStartOfDay()));
+            return cb.and(filters.toArray(Predicate[]::new));
+        };
+        return orders.findAll(spec, pageable).map(mapper::toResponse);
+    }
+
     public OrderSummary summary() {
         long total = 0;
         long pending = 0;

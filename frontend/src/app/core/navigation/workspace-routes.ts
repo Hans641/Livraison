@@ -25,6 +25,9 @@ function editor(suffix: string, title: string, permission: Permission): Route {
   };
 }
 
+const leaveDelivererEditor: CanDeactivateFn<import('../../features/livreurs/deliverer-editor').DelivererEditor> =
+  (component, _route, _state, next) => component.mayLeave(next.url);
+
 export const workspaceRoutes: Routes = [
   pending('overview'),
   editor('/nouvelle', 'Nouvelle commande', 'orders.create'),
@@ -38,9 +41,19 @@ export const workspaceRoutes: Routes = [
   { ...pending('tracking'),
     loadComponent: () => import('../../features/commandes/pages/orders-list').then(m => m.OrdersList) },
   pending('clients'),
-  pending('deliverers', '/nouveau', 'Nouveau livreur'),
-  pending('deliverers', '/:id/modifier', 'Modifier le livreur'),
-  pending('deliverers'),
+  ...[
+    { suffix: '/nouveau', title: 'Nouveau livreur' },
+    { suffix: '/:id/modifier', title: 'Modifier le livreur' },
+  ].map(({ suffix, title }) => ({
+    ...pending('deliverers', suffix, title, 'deliverers.manage'),
+    loadComponent: () => import('../../features/livreurs/deliverer-editor').then(m => m.DelivererEditor),
+    canDeactivate: [leaveDelivererEditor],
+    runGuardsAndResolvers: 'pathParamsChange' as const,
+  })),
+  { ...pending('deliverers', '/:id', 'Fiche du livreur'),
+    loadComponent: () => import('../../features/livreurs/deliverer-detail').then(m => m.DelivererDetail) },
+  { ...pending('deliverers'),
+    loadComponent: () => import('../../features/livreurs/deliverer-list').then(m => m.DelivererList) },
   pending('incidents'),
   pending('statistics'),
 ];

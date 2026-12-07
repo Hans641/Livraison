@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
+import { authorizedReturnUrl } from './workspace-routes';
 import { breadcrumbsFor, navigationForRole } from './navigation';
 
 describe('navigation autorisée', () => {
@@ -10,7 +11,13 @@ describe('navigation autorisée', () => {
 
   it('limite OPERATOR aux modules opérationnels de la navigation', () => {
     const ids = navigationForRole('OPERATOR').flatMap(group => group.items.map(item => item.id));
-    expect(ids).toEqual(['overview', 'orders', 'tracking', 'clients', 'incidents']);
+    expect(ids).toEqual(['overview', 'orders', 'tracking', 'deliverers', 'clients', 'incidents']);
+  });
+
+  it('autorise la fiche mais réserve l’édition des livreurs à la gestion', () => {
+    expect(authorizedReturnUrl('/livreurs/42', 'OPERATOR')).toBe('/livreurs/42');
+    expect(authorizedReturnUrl('/livreurs/42/modifier', 'OPERATOR')).toBe('/dashboard');
+    expect(authorizedReturnUrl('/livreurs/42/modifier', 'MANAGER')).toBe('/livreurs/42/modifier');
   });
 
   it('limite USER à la vue d’ensemble tant que la propriété des ressources est inconnue', () => {

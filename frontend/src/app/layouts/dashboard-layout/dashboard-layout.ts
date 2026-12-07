@@ -4,6 +4,7 @@ import { NavigationEnd, NavigationSkipped, Router, RouterOutlet, type ActivatedR
 import { filter, map } from 'rxjs';
 import { breadcrumbsFor, navigation, type NavigationId } from '../../core/navigation/navigation';
 import { PermissionService } from '../../core/permissions/permission.service';
+import { delivererParams, parseDelivererQuery } from '../../features/livreurs/deliverer-view';
 import { listParams, parseOrdersQuery } from '../../features/commandes/order-view';
 import { LayoutService } from '../../core/services/layout.service';
 import { Modal } from '../../shared/components/ui/overlays/modal';
@@ -60,8 +61,9 @@ export class DashboardLayout {
     const route = this.route();
     const section = route.data['section'] as NavigationId | undefined;
     const crumbs = breadcrumbsFor(this.title(), section);
-    if (section !== 'orders' && section !== 'tracking') return crumbs;
-    const context = listParams(parseOrdersQuery(route.queryParamMap, section === 'orders' && this.permissions.can('finance.read')));
+    if (section !== 'orders' && section !== 'tracking' && section !== 'deliverers') return crumbs;
+    const context = section === 'deliverers' ? delivererParams(parseDelivererQuery(route.queryParamMap))
+      : listParams(parseOrdersQuery(route.queryParamMap, section === 'orders' && this.permissions.can('finance.read')));
     return crumbs.map(crumb => crumb.path === navigation[section].path ? { ...crumb, queryParams: context } : crumb);
   });
   protected readonly drawerOpen = signal(false);

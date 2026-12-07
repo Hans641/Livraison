@@ -1,0 +1,104 @@
+<div class="courier-page ui-stack">
+  <a routerLink="/livreurs" [queryParams]="context()" class="courier-link">Retour aux livreurs</a>
+  @let result = state();
+  @if (result.loading) { <div class="surface courier-card"><ui-skeleton kind="form" label="Chargement de la fiche" /></div> }
+  @else if (result.error; as error) {
+    <ui-error-state [title]="error.status === 404 ? 'Livreur introuvable' : 'Fiche indisponible'"
+      [message]="error.message" [retryable]="error.status !== 404 && error.status !== 403" (retry)="refresh()" />
+  } @else if (result.data; as courier) {
+    <app-page-heading [title]="courier.nom" [description]="'Livreur n° ' + courier.id">
+      <div page-actions class="ui-cluster">
+        <button uiButton variant="outline" (click)="refresh()">Actualiser</button>
+        @if (permissions.can('deliverers.manage')) {
+          <a class="ui-button" data-variant="primary" [routerLink]="['/livreurs', courier.id, 'modifier']"
+            [queryParams]="context()">Modifier le livreur</a>
+          <button uiButton variant="outline" [loading]="busy()" (click)="requestDelete()">Supprimer</button>
+        }
+      </div>
+    </app-page-heading>
+    @if (problem()) { <ui-alert title="Suppression impossible" tone="danger">{{ problem() }}</ui-alert> }
+    <ng-template #overview>
+      <div class="courier-grid mt-3">
+        <section class="surface courier-card ui-stack">
+          <h2 class="ui-section-title">Profil opérationnel</h2>
+          <ui-status-badge [label]="badges[courier.statut].label" [tone]="badges[courier.statut].tone" />
+          <p>{{ courier.vehicule }} · {{ courier.zoneActivite }}</p>
+          <p>Téléphone · {{ courier.telephone }}</p>
+        </section>
+        <section class="surface courier-card ui-stack">
+          <h2 class="ui-section-title">Capacité et charge</h2>
+          <p>Capacité par colis · {{ courier.capaciteMaximale ?? '—' }} kg</p>
+          <p>Commandes actives · <strong>{{ courier.chargeActuelle }}</strong></p>
+          @if (performance()?.data; as stats) {
+            <p>Poids cumulé des colis actifs · <strong>{{ stats.activeWeightKg | number:'1.0-2' }} kg</strong></p>
+            @if (capacity(stats.activeWeightKg, courier.capaciteMaximale); as ratio) {
+              <meter class="w-full" min="0" max="100" [value]="ratio > 100 ? 100 : ratio" aria-label="Rapport indicatif de poids actif"></meter>
+              <p class="ui-caption">{{ ratio | number:'1.0-1' }} % de la capacité de référence par colis</p>
+            } @else if (courier.capaciteMaximale && stats.activeWeightKg === 0) {
+              <p class="ui-caption">0 % de la capacité de référence par colis</p>
+            }
+            <p class="ui-caption">Le poids cumulé est un indicateur de suivi. L’attribution contrôle le poids de chaque colis.</p>
+          } @else if (performance()?.error) {
+            <p class="ui-secondary">Somme des poids indisponible.</p>
+          } @else { <p class="ui-caption" role="status">Chargement du poids actif…</p> }
+        </section>
+      </div>
+    </ng-template>
+    <ng-template #ordersPanel>
+      <div class="surface courier-table mt-3">
+        @if (tab() === 'history') {
+          <form class="courier-card ui-cluster" [formGroup]="history" (ngSubmit)="filterHistory()">
+            <ui-form-field controlId="delivery-history-status" label="Statut">
+              <select uiInput formControlName="status"><option value="">Tous</option>
+                @for (status of historyStatuses; track status) { <option [value]="status">{{ orderBadges[status].label }}</option> }
+              </select>
+            </ui-form-field>
+            <ui-form-field controlId="delivery-history-from" label="Livrée à partir du"><input uiDateInput formControlName="from" /></ui-form-field>
+            <ui-form-field controlId="delivery-history-to" label="Livrée jusqu’au"><input uiDateInput formControlName="to" /></ui-form-field>
+            <button uiButton variant="outline" type="submit">Filtrer l’historique</button>
+            @if (invalidPeriod()) { <p class="ui-field-error" role="alert">Choisissez une période valide.</p> }
+          </form>
+          <p class="courier-card ui-caption">Le filtre de période utilise la date effective. Les commandes sans date effective figurent dans l’historique sans ce filtre.</p>
+        }
+        <ng-template #reference let-order><a [routerLink]="['/commandes', order.id]" class="courier-link">{{ order.numero }}</a></ng-template>
+        <ng-template #status let-order><app-order-status [status]="order.statut" /></ng-template>
+        @let listing = orders();
+        <ui-data-table [label]="tab() === 'history' ? 'Historique du livreur' : 'Commandes actives du livreur'" [columns]="orderColumns()"
+          [rows]="listing?.data?.content ?? []" [rowKey]="rowId" [loading]="listing?.loading ?? true"
+          [error]="listing?.error?.message ?? null" (retry)="refresh()" />
+        @if (listing?.data; as pageData) {
+          <div class="courier-card"><ui-pagination [pageIndex]="pageData.number" [pageSize]="pageData.size"
+            [totalItems]="pageData.totalElements" (pageChange)="page.set($event)" /></div>
+        }
+      </div>
+    </ng-template>
+    <ng-template #statsPanel>
+      <div class="surface courier-card ui-stack mt-3">
+        <h2 class="ui-section-title">Répartition cumulée des commandes associées</h2>
+        @if (performance()?.data; as stats) {
+          <p>Livrées · <strong>{{ stats.byStatus.LIVREE ?? 0 }}</strong></p>
+          <p>À l’heure ·
+            @if (onTime(stats) !== null) {
+              <strong>{{ onTime(stats) | number:'1.0-1' }} %</strong> ({{ stats.onTime }} sur {{ stats.deliveredWithDates }} livraisons datées)
+            } @else { Indisponible (aucune livraison datée) }
+          </p>
+          @if (distribution().entries.length) {
+            <ul class="courier-chart" aria-label="Nombre de commandes par statut">
+              @for (entry of distribution().entries; track entry.status) {
+                <li><span>{{ orderBadges[entry.status].label }}</span>
+                  <meter min="0" [max]="distribution().maximum" [value]="entry.count" aria-hidden="true"></meter>
+                  <strong>{{ entry.count }}</strong>
+                </li>
+              }
+            </ul>
+          } @else { <p class="ui-caption">Aucune commande associée.</p> }
+        } @else if (performance()?.error; as error) {
+          <ui-error-state title="Performances indisponibles" [message]="error.message" (retry)="refresh()" />
+        } @else { <ui-skeleton kind="form" label="Chargement des performances" /> }
+      </div>
+    </ng-template>
+    <ui-tabs groupId="courier-details" label="Informations du livreur" [items]="tabs()" [activeId]="tab()" (activeIdChange)="selectTab($event)" />
+    <ui-confirm-dialog title="Supprimer ce livreur ?" description="La suppression définitive est possible uniquement sans commande ni incident associé."
+      actionLabel="Supprimer définitivement" (closed)="remove($event)" />
+  }
+</div>

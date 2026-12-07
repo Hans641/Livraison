@@ -1,0 +1,58 @@
+<div class="incident-page ui-stack">
+  <app-page-heading title="Signaler un incident" description="Associez le signalement à une commande et précisez le problème constaté." />
+  @if (error()) { <ui-alert title="Signalement indisponible" tone="danger">{{ error() }}</ui-alert> }
+  <form class="incident-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <section class="surface incident-card ui-stack" aria-labelledby="incident-order-title">
+      <h2 class="ui-section-title" id="incident-order-title">Commande concernée</h2>
+      @if (preselecting()) {
+        <p role="status">Chargement de la commande…</p>
+      } @else if (chosen(); as order) {
+        <p class="ui-cluster"><strong>{{ order.numero }}</strong><app-order-status [status]="order.statut" /></p>
+        <dl class="ui-stack">
+          <div><dt class="ui-caption">Client</dt><dd>{{ order.nomClient }}</dd></div>
+          <div><dt class="ui-caption">Livreur</dt><dd>{{ order.nomLivreur ?? 'Non attribué' }}</dd></div>
+          <div><dt class="ui-caption">Destination</dt><dd>{{ order.adresseLivraison }}</dd></div>
+          <div><dt class="ui-caption">Livraison prévue</dt><dd>{{ date(order.datePrevue, true) }}</dd></div>
+        </dl>
+        <button uiButton variant="outline" [disabled]="submitting()" (click)="select(null)">Changer de commande</button>
+      } @else {
+        <ui-form-field controlId="incident-order-search" label="Rechercher une commande"
+          [error]="submitted() ? 'Sélectionnez une commande.' : undefined">
+          <ui-search><input uiSearchInput type="search" placeholder="Référence de commande" [formControl]="search" maxlength="64" /></ui-search>
+        </ui-form-field>
+        @if (searchState(); as state) {
+          @if (state.loading) { <p role="status">Recherche en cours…</p> }
+          @else if (state.error; as error) { <ui-alert title="Recherche indisponible" tone="warning">{{ error.message }}</ui-alert> }
+          @else if (state.data; as page) {
+            <ul class="ui-stack">
+              @for (order of page.content; track order.id) {
+                <li class="ui-cluster"><button uiButton variant="outline" (click)="select(order)">{{ order.numero }}</button><app-order-status [status]="order.statut" /></li>
+              } @empty { <li>Aucune commande pour cette référence.</li> }
+            </ul>
+            @if (page.totalElements > 5) { <p class="ui-caption">Affinez la référence pour afficher les autres résultats.</p> }
+          }
+        }
+      }
+    </section>
+    <section class="surface incident-card ui-stack" aria-labelledby="incident-fields-title">
+      <h2 class="ui-section-title" id="incident-fields-title">Signalement</h2>
+      <ui-form-field label="Catégorie" controlId="incident-type" [required]="true"
+        [error]="form.controls.type.touched && form.controls.type.invalid ? 'Choisissez une catégorie.' : undefined">
+        <select uiInput formControlName="type" required>
+          <option value="">Choisir une catégorie</option>
+          @for (type of types; track type) { <option [value]="type">{{ labels[type] }}</option> }
+        </select>
+      </ui-form-field>
+      <ui-form-field label="Description" controlId="incident-description"
+        [error]="form.controls.description.invalid ? 'La description est limitée à 1 000 caractères.' : undefined">
+        <textarea uiInput formControlName="description" maxlength="1000" rows="5"></textarea>
+      </ui-form-field>
+      <div class="ui-cluster">
+        <a class="ui-button" data-variant="outline" routerLink="/incidents">Annuler</a>
+        <button uiButton variant="primary" type="submit" [loading]="submitting()">Enregistrer le signalement</button>
+      </div>
+    </section>
+  </form>
+  <ui-confirm-dialog title="Abandonner le signalement ?" description="Les informations saisies seront perdues."
+    actionLabel="Abandonner" (closed)="decide($event)" />
+</div>

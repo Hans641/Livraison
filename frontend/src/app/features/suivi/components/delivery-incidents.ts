@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { combineLatest, switchMap } from 'rxjs';
-import type { IncidentType } from '../../../core/models/api.models';
+import { IncidentsApi } from '../../../core/services/incidents.api';
 import { OrdersApi } from '../../../core/services/orders.api';
 import { Button } from '../../../shared/components/ui/button/button';
 import { Alert } from '../../../shared/components/ui/feedback/feedback';
@@ -9,17 +9,12 @@ import { StatusBadge } from '../../../shared/components/ui/status-badge/status-b
 import { loadOrderData } from '../../commandes/order-loading';
 import { formatDate } from '../../commandes/order-view';
 
-const incidentLabels: Record<IncidentType, string> = {
-  CLIENT_ABSENT: 'Client absent',
-  ADRESSE_INCORRECTE: 'Adresse incorrecte',
-  COLIS_ENDOMMAGE: 'Colis endommagé',
-  VEHICULE_EN_PANNE: 'Véhicule en panne',
-  REFUS_CLIENT: 'Refus du client',
-};
+import { incidentLabels } from '../../incidents/incident-view';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-delivery-incidents',
-  imports: [Button, Alert, StatusBadge],
+  imports: [Button, Alert, StatusBadge, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     :host { display: grid; gap: var(--space-3); overflow-wrap: anywhere; }
@@ -38,7 +33,7 @@ const incidentLabels: Record<IncidentType, string> = {
           @for (incident of incidents.content; track incident.id) {
             <li>
               <div class="ui-cluster">
-                <strong>{{ labels[incident.type] }}</strong>
+                <a class="font-semibold" [routerLink]="['/incidents', incident.id]">{{ labels[incident.type] }}</a>
                 <ui-status-badge [label]="incident.resolution?.trim() ? 'Résolu' : 'Non résolu'"
                   [tone]="incident.resolution?.trim() ? 'success' : 'warning'" />
               </div>
@@ -61,13 +56,24 @@ const incidentLabels: Record<IncidentType, string> = {
 })
 export class DeliveryIncidents {
   private readonly api = inject(OrdersApi);
-  readonly orderId = input.required<number>();
+  private readonly incidents = inject(IncidentsApi);
+  readonly orderId = input<number>();
+  readonly clientId = input<number>();
+  readonly delivererId = input<number>();
+  private readonly scope = computed(() => ({
+    orderId: this.orderId(), clientId: this.clientId(), delivererId: this.delivererId(),
+  }));
   protected readonly page = signal({ index: 0 });
   protected readonly labels = incidentLabels;
   protected readonly date = formatDate;
   protected readonly state = toSignal(combineLatest([
-    toObservable(this.orderId), toObservable(this.page),
-  ]).pipe(switchMap(([id, page]) => loadOrderData(this.api.incidents(id, { page: page.index, size: 5 })))));
+    toObservable(this.scope), toObservable(this.page),
+  ]).pipe(switchMap(([scope, page]) => {
+    const pagination = { page: page.index, size: 5 };
+    return loadOrderData(scope.orderId
+      ? this.api.incidents(scope.orderId, pagination)
+      : this.incidents.search(scope, pagination));
+  })));
 
   protected load(index: number): void { this.page.set({ index }); }
 }

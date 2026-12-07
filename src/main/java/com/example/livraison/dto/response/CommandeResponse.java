@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 @Builder
 public class CommandeResponse {
     private Long id;
+    private boolean hasOpenIncidents;
     private String numero;
     private Long clientId;
     private String nomClient;

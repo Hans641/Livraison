@@ -62,7 +62,14 @@
       <span class="orders-destination" [title]="order.adresseLivraison">{{ order.adresseLivraison }}</span>
       <span class="ui-caption orders-zone">{{ order.zone }}</span>
     </ng-template>
-    <ng-template #statusCell let-order><app-order-status [status]="order.statut" /></ng-template>
+    <ng-template #statusCell let-order>
+      <app-order-status [status]="order.statut" />
+      @if (tracking && order.hasOpenIncidents) {
+        <a class="block mt-1" routerLink="/incidents" [queryParams]="{ orderId: order.id, open: 1 }">
+          <ui-status-badge label="Incident ouvert" tone="warning" />
+        </a>
+      }
+    </ng-template>
     <ng-template #actionCell let-order>
       <app-order-actions [order]="order" [compact]="true" [includeDetails]="true" [showEditing]="!tracking"
         (detailsRequested)="openDetails(order.id)" (editRequested)="editOrder(order.id)" (changed)="refresh()" />

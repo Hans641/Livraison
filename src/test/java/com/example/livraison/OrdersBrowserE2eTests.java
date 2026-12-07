@@ -77,6 +77,7 @@ class OrdersBrowserE2eTests {
         runBrowser("scripts/tracking.browser.mjs", password);
         runBrowser("scripts/deliverers.browser.mjs", password);
         runBrowser("scripts/clients.browser.mjs", password);
+        runBrowser("scripts/incidents.browser.mjs", password);
     }
 
     private void runBrowser(String script, String password) throws Exception {

@@ -9,6 +9,9 @@
     <app-page-heading [title]="courier.nom" [description]="'Livreur n° ' + courier.id">
       <div page-actions class="ui-cluster">
         <button uiButton variant="outline" (click)="refresh()">Actualiser</button>
+        @if (permissions.can('incidents.read')) {
+          <a class="ui-button" data-variant="outline" routerLink="/incidents" [queryParams]="{ delivererId: courier.id }">Incidents associés</a>
+        }
         @if (permissions.can('deliverers.manage')) {
           <a class="ui-button" data-variant="primary" [routerLink]="['/livreurs', courier.id, 'modifier']"
             [queryParams]="context()">Modifier le livreur</a>
@@ -98,6 +101,9 @@
       </div>
     </ng-template>
     <ui-tabs groupId="courier-details" label="Informations du livreur" [items]="tabs()" [activeId]="tab()" (activeIdChange)="selectTab($event)" />
+    @if (permissions.can('incidents.read')) {
+      <app-delivery-incidents class="surface courier-card" [delivererId]="courier.id" />
+    }
     <ui-confirm-dialog title="Supprimer ce livreur ?" description="La suppression définitive est possible uniquement sans commande ni incident associé."
       actionLabel="Supprimer définitivement" (closed)="remove($event)" />
   }

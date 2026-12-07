@@ -27,6 +27,7 @@ import java.util.Locale;
 public class OrderQueryService {
     private final CommandeRepository orders;
     private final CommandeMapper mapper;
+    private final com.example.livraison.repository.IncidentRepository incidents;
 
     public Page<CommandeResponse> list(StatutCommande status, String zone, String reference, PrioriteCommande priority,
                                        LocalDate plannedFrom, LocalDate plannedTo, Pageable pageable) {
@@ -57,7 +58,14 @@ public class OrderQueryService {
             if (plannedTo != null) filters.add(cb.lessThan(root.get("datePrevue"), plannedTo.plusDays(1).atStartOfDay()));
             return cb.and(filters.toArray(Predicate[]::new));
         };
-        return orders.findAll(spec, pageable).map(mapper::toResponse);
+        var page = orders.findAll(spec, pageable);
+        var ids = page.getContent().stream().map(Commande::getId).toList();
+        var flagged = ids.isEmpty() ? java.util.Set.<Long>of() : new java.util.HashSet<>(incidents.openOrderIds(ids));
+        return page.map(order -> {
+            var dto = mapper.toResponse(order);
+            dto.setHasOpenIncidents(flagged.contains(order.getId()));
+            return dto;
+        });
     }
 
     public Page<CommandeResponse> forClient(Long id, StatutCommande status, LocalDate from, LocalDate to, Pageable page) {

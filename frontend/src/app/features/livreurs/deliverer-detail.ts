@@ -18,6 +18,7 @@ import { ToastService } from '../../shared/components/ui/overlays/toast';
 import { Pagination } from '../../shared/components/ui/pagination/pagination';
 import { delivererBadges, orderBadges, StatusBadge } from '../../shared/components/ui/status-badge/status-badge';
 import { Tabs } from '../../shared/components/ui/tabs/tabs';
+import { DeliveryIncidents } from '../suivi/components/delivery-incidents';
 import { OrderStatusBadge } from '../commandes/components/order-status';
 import { loadOrderData } from '../commandes/order-loading';
 import { formatDate, orderStatuses, parseDate, priorities } from '../commandes/order-view';
@@ -25,7 +26,7 @@ import { capacityPercentage, delivererParams, onTimePercentage, parseDelivererQu
 import type { TemplateRef } from '@angular/core';
 
 @Component({
-  imports: [RouterLink, DecimalPipe, PageHeading, Button, DataTable, Alert, ErrorState, Skeleton, Pagination,
+  imports: [RouterLink, DeliveryIncidents, DecimalPipe, PageHeading, Button, DataTable, Alert, ErrorState, Skeleton, Pagination,
     StatusBadge, OrderStatusBadge, Tabs, ReactiveFormsModule, FormField, NativeControl, ConfirmDialog],
   templateUrl: './deliverer-detail.html',
   styleUrl: './deliverers.css',

@@ -528,6 +528,62 @@ class SessionSecurityTests {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    void incidentsSignalementRechercheEtResolutionConserventLaCommande() throws Exception {
+        var operator = login(Role.OPERATOR);
+        var manager = login(Role.MANAGER);
+        var user = login(Role.USER);
+        var token = csrf();
+        var order = orderForQuery("INC-TEST-COMMANDE", StatutCommande.ANNULEE, PrioriteCommande.NORMALE, 10);
+        String assignment = "/api/orders/" + order.getId() + "/incidents";
+        String body = """
+                {"type":"COLIS_ENDOMMAGE","description":"Contrôle de test"}
+                """;
+        mvc.perform(post(assignment).session(operator).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(assignment).session(operator).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        int id = com.jayway.jsonpath.JsonPath.read(mvc.perform(post(assignment).session(operator)
+                        .cookie(token).header("X-XSRF-TOKEN", token.getValue()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.numeroCommande").value("INC-TEST-COMMANDE"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        String path = "/api/incidents/" + id;
+        mvc.perform(get(path).session(user)).andExpect(status().isForbidden());
+        mvc.perform(get(path).session(operator)).andExpect(status().isOk());
+        mvc.perform(get("/api/incidents/9999999").session(operator)).andExpect(status().isNotFound());
+        String query = """
+                {"reference":"INC-TEST","type":"COLIS_ENDOMMAGE","resolved":false}
+                """;
+        mvc.perform(post("/api/incidents/search").session(operator).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .param("sort", "date,desc").param("size", "1").contentType(MediaType.APPLICATION_JSON).content(query))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/incidents/summary").session(operator)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.open").value(1)).andExpect(jsonPath("$.affectedOrders").value(1));
+        mvc.perform(get("/api/orders").session(operator).param("reference", "INC-TEST"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].hasOpenIncidents").value(true));
+        String resolution = """
+                {"resolution":"Colis remplacé"}
+                """;
+        mvc.perform(put(path + "/resolve").session(operator).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(resolution))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path + "/resolve").session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"resolution\":\"  \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(path + "/resolve").session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(resolution))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.resolution").value("Colis remplacé"));
+        mvc.perform(put(path + "/resolve").session(manager).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(resolution))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/incidents/summary").session(operator)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.open").value(0)).andExpect(jsonPath("$.resolved").value(1));
+        mvc.perform(get("/api/orders").session(operator).param("reference", "INC-TEST"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].hasOpenIncidents").value(false))
+                .andExpect(jsonPath("$.content[0].statut").value("ANNULEE"));
+    }
+
     private Livreur deliverer(String name, String zone, double capacity, StatutLivreur state) {
         return deliverers.save(Livreur.builder().nom(name).zoneActivite(zone).telephone("0000000000")
                 .vehicule("Vélo").statut(state).capaciteMaximale(capacity).build());

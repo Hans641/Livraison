@@ -1,0 +1,58 @@
+<div class="incident-page ui-stack">
+  <a class="incident-link" routerLink="/incidents">Retour aux incidents</a>
+  @if (state()?.data; as incident) {
+    <app-page-heading [title]="'INC-' + incident.id" [description]="labels[incident.type]">
+      <div page-actions class="ui-cluster">
+        <button uiButton variant="outline" (click)="refresh()">Actualiser</button>
+        @if (permissions.can('incidents.resolve') && !incident.resolution?.trim()) {
+          <button uiButton variant="primary" (click)="open()">Résoudre l’incident</button>
+        }
+      </div>
+    </app-page-heading>
+    <div class="incident-grid">
+      <section class="surface incident-card ui-stack">
+        <h2 class="ui-section-title">Signalement</h2>
+        <ui-status-badge [label]="statuses(incident.resolution).label" [tone]="statuses(incident.resolution).tone" />
+        <p class="incident-copy">{{ incident.description || 'Aucune description renseignée.' }}</p>
+      </section>
+      <section class="surface incident-card ui-stack">
+        <h2 class="ui-section-title">Associations</h2>
+        <a class="incident-link" [routerLink]="['/commandes', incident.commandeId]">{{ incident.numeroCommande }}</a>
+        @if (order()?.data; as related) {
+          <p>Client · <a class="incident-link" [routerLink]="['/clients', related.clientId]">{{ related.nomClient }}</a></p>
+          <p>Destination · {{ related.adresseLivraison }}</p>
+        } @else if (order()?.error) { <p class="ui-secondary">Informations de commande indisponibles.</p> }
+        @if (incident.livreurId) {
+          <p>Livreur au signalement · <a class="incident-link" [routerLink]="['/livreurs', incident.livreurId]">{{ incident.nomLivreur }}</a></p>
+        } @else { <p class="ui-secondary">Aucun livreur associé au signalement.</p> }
+      </section>
+      <section class="surface incident-card ui-stack">
+        <h2 class="ui-section-title">Historique disponible</h2>
+        <ol class="ui-stack">
+          <li><strong>Signalement enregistré</strong> · <time [attr.datetime]="incident.date">{{ date(incident.date, true) }}</time></li>
+          @if (incident.resolution?.trim()) {
+            <li><strong>Résolution enregistrée</strong><p class="ui-caption">Date de résolution indisponible.</p></li>
+          }
+        </ol>
+      </section>
+      @if (incident.resolution?.trim()) {
+        <section class="surface incident-card ui-stack">
+          <h2 class="ui-section-title">Résolution</h2><p class="incident-copy">{{ incident.resolution }}</p>
+        </section>
+      }
+    </div>
+  } @else if (state()?.error; as error) {
+    <ui-error-state [title]="error.status === 404 ? 'Incident introuvable' : 'Fiche indisponible'"
+      [message]="error.message" [retryable]="error.status !== 404 && error.status !== 403" (retry)="refresh()" />
+  } @else { <div class="surface incident-card"><ui-skeleton kind="form" label="Chargement de l’incident" /></div> }
+  <ui-modal title="Résoudre l’incident">
+    <form class="ui-stack" [formGroup]="form" (ngSubmit)="resolve()" novalidate>
+      <ui-form-field label="Commentaire de résolution" controlId="incident-resolution" [required]="true"
+        [error]="form.controls.resolution.touched && form.controls.resolution.invalid ? 'Saisissez une résolution de 255 caractères au maximum.' : undefined">
+        <textarea uiInput formControlName="resolution" maxlength="255" rows="4" required></textarea>
+      </ui-form-field>
+      @if (problem()) { <ui-alert title="Résolution impossible" tone="danger">{{ problem() }}</ui-alert> }
+      <button uiButton type="submit" variant="primary" [loading]="busy()">Confirmer la résolution</button>
+    </form>
+  </ui-modal>
+</div>

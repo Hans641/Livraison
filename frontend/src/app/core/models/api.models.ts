@@ -27,6 +27,7 @@ export interface CreateOrderRequest extends UpdateOrderRequest {
 }
 
 export interface Order extends CreateOrderRequest {
+  hasOpenIncidents?: boolean;
   id: number;
   numero: string;
   nomClient: string;
@@ -89,6 +90,25 @@ export interface DelivererPerformance {
   activeWeightKg: number;
   deliveredWithDates: number;
   onTime: number;
+}
+
+export interface IncidentSearch {
+  reference?: string;
+  type?: IncidentType;
+  resolved?: boolean;
+  from?: string;
+  to?: string;
+  orderId?: number;
+  clientId?: number;
+  delivererId?: number;
+}
+
+export interface IncidentSummary {
+  total: number;
+  open: number;
+  resolved: number;
+  affectedOrders: number;
+  byType: Partial<Record<IncidentType, number>>;
 }
 
 export interface IncidentRequest {

@@ -1,0 +1,75 @@
+<div class="incident-page ui-stack">
+  <app-page-heading title="Incidents" description="Consultez les signalements et suivez leur résolution.">
+    <div page-actions class="ui-cluster">
+      <button uiButton variant="outline" (click)="refresh()">Actualiser</button>
+      @if (permissions.can('incidents.report')) {
+        <a class="ui-button" data-variant="primary" routerLink="/incidents/nouveau">Signaler un incident</a>
+      }
+    </div>
+  </app-page-heading>
+  <section class="incident-stats" aria-label="Statistiques des incidents">
+    @for (card of cards; track card.key) {
+      <ui-stat-card [label]="card.label" [icon]="card.icon" [loading]="summary()?.loading ?? true" [value]="summary()?.data?.[card.key] ?? null" />
+    }
+  </section>
+  @if (summary()?.error) {
+    <ui-alert title="Statistiques indisponibles" tone="warning">Actualisez la page pour réessayer.</ui-alert>
+  } @else if (summary()?.data?.total) {
+    <section class="surface incident-card ui-stack">
+      <h2 class="ui-section-title">Répartition par catégorie</h2>
+      <ul class="incident-chart ui-stack" aria-label="Nombre cumulé d’incidents par catégorie">
+        @for (entry of distribution().entries; track entry.label) {
+          <li><span>{{ entry.label }}</span><meter min="0" [max]="distribution().maximum" [value]="entry.count" aria-hidden="true"></meter>
+            <strong>{{ entry.count }}</strong></li>
+        }
+      </ul>
+    </section>
+  }
+  <section class="surface incident-table">
+    <div class="incident-card ui-stack">
+      <h2 class="ui-section-title">Signalements</h2>
+      @if (scope().orderId || scope().clientId || scope().delivererId) {
+        <p class="ui-secondary">Filtre associé
+          @if (scope().orderId) { · Commande n° {{ scope().orderId }} }
+          @if (scope().clientId) { · Client n° {{ scope().clientId }} }
+          @if (scope().delivererId) { · Livreur n° {{ scope().delivererId }} }
+        </p>
+      }
+      <ui-filter-bar>
+        <form filter-controls class="ui-cluster incident-filters" [formGroup]="filters" (ngSubmit)="apply()">
+          <ui-search><input uiSearchInput type="search" [formControl]="reference" aria-label="Rechercher par référence"
+            placeholder="Incident ou commande" maxlength="120" /></ui-search>
+          <ui-form-field controlId="incident-filter-type" label="Catégorie">
+            <select uiInput formControlName="type"><option value="">Toutes</option>
+              @for (type of types; track type) { <option [value]="type">{{ labels[type] }}</option> }
+            </select>
+          </ui-form-field>
+          <ui-form-field controlId="incident-filter-status" label="Traitement">
+            <select uiInput formControlName="resolved"><option value="">Tous</option>
+              <option value="false">Ouverts</option><option value="true">Résolus</option>
+            </select>
+          </ui-form-field>
+          <ui-form-field controlId="incident-filter-from" label="Signalé à partir du"><input uiDateInput formControlName="from" /></ui-form-field>
+          <ui-form-field controlId="incident-filter-to" label="Signalé jusqu’au"><input uiDateInput formControlName="to" /></ui-form-field>
+          <button uiButton variant="outline" type="submit">Filtrer</button>
+          <button uiButton variant="ghost" (click)="reset()">Réinitialiser</button>
+        </form>
+      </ui-filter-bar>
+      @if (invalidPeriod()) { <p class="ui-field-error" role="alert">Choisissez une période valide.</p> }
+    </div>
+    <ng-template #identifier let-item>
+      <a class="incident-link" [routerLink]="['/incidents', item.id]">INC-{{ item.id }}</a>
+    </ng-template>
+    <ng-template #status let-item><ui-status-badge [label]="statuses(item.resolution).label" [tone]="statuses(item.resolution).tone" /></ng-template>
+    <ng-template #actions let-item><ui-dropdown-menu [label]="'Actions pour INC-' + item.id" [iconOnly]="true"
+      [items]="menu" (selected)="open(item, $event)" /></ng-template>
+    <ui-data-table label="Liste des incidents" [columns]="columns()" [rows]="result()?.data?.content ?? []" [rowKey]="rowKey"
+      [loading]="result()?.loading ?? true" [error]="result()?.error?.message ?? null" [sort]="query().sort"
+      [emptyLabel]="query().resolved === false ? 'Aucun incident ouvert pour ces critères' : 'Aucun incident pour ces critères'"
+      (sortChange)="update({ sort: $event, page: 0 })" (retry)="refresh()" />
+    @if (result()?.data; as page) {
+      <div class="incident-card"><ui-pagination [pageIndex]="page.number" [pageSize]="page.size" [totalItems]="page.totalElements"
+        [pageSizes]="pageSizes" (pageChange)="update({ page: $event })" (pageSizeChange)="update({ page: 0, size: $event })" /></div>
+    }
+  </section>
+</div>

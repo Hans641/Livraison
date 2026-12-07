@@ -63,7 +63,13 @@ export const workspaceRoutes: Routes = [
     loadComponent: () => import('../../features/livreurs/deliverer-detail').then(m => m.DelivererDetail) },
   { ...pending('deliverers'),
     loadComponent: () => import('../../features/livreurs/deliverer-list').then(m => m.DelivererList) },
-  pending('incidents'),
+  { ...pending('incidents', '/nouveau', 'Signaler un incident', 'incidents.report'),
+    loadComponent: () => import('../../features/incidents/incident-report').then(m => m.IncidentReport),
+    canDeactivate: [leaveEditor] },
+  { ...pending('incidents', '/:id', 'Fiche incident'),
+    loadComponent: () => import('../../features/incidents/incident-detail').then(m => m.IncidentDetail) },
+  { ...pending('incidents'),
+    loadComponent: () => import('../../features/incidents/incident-list').then(m => m.IncidentList) },
   pending('statistics'),
 ];
 

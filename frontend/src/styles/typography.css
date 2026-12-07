@@ -1,6 +1,6 @@
-body {
-  margin: 0;
-  font-family: "Inter Variable", Inter, system-ui, sans-serif;
-  color: var(--color-text-primary);
-  background: var(--color-background);
-}
+body { font: 400 var(--type-body)/1.55 var(--ui-font); }
+h1, h2, h3 { font-weight: 600; line-height: 1.25; }
+.ui-title { font-size: var(--type-title); letter-spacing: -.035em; }
+.ui-section-title { font-size: var(--type-section); letter-spacing: -.02em; }
+.ui-secondary { color: var(--color-text-secondary); }
+.ui-caption { font-size: var(--type-caption); color: var(--color-text-muted); }

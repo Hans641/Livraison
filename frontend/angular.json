@@ -19,7 +19,13 @@
           },
           "configurations": {
             "production": { "outputHashing": "all" },
-            "development": { "optimization": false, "sourceMap": true }
+            "development": {
+              "optimization": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                { "replace": "src/app/development.routes.ts", "with": "src/app/development.routes.local.ts" }
+              ]
+            }
           },
           "defaultConfiguration": "production"
         },

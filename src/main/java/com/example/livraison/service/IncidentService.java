@@ -8,5 +8,6 @@ import org.springframework.data.domain.Pageable;
 public interface IncidentService {
     IncidentResponse signaler(Long commandeId, IncidentRequest req);
     Page<IncidentResponse> lister(Pageable pageable);
+    Page<IncidentResponse> listerPourCommande(Long commandeId, Pageable pageable);
     IncidentResponse resoudre(Long incidentId, String resolution);
 }

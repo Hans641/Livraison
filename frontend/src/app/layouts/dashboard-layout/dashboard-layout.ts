@@ -60,9 +60,9 @@ export class DashboardLayout {
     const route = this.route();
     const section = route.data['section'] as NavigationId | undefined;
     const crumbs = breadcrumbsFor(this.title(), section);
-    if (section !== 'orders') return crumbs;
-    const context = listParams(parseOrdersQuery(route.queryParamMap, this.permissions.can('finance.read')));
-    return crumbs.map(crumb => crumb.path === navigation.orders.path ? { ...crumb, queryParams: context } : crumb);
+    if (section !== 'orders' && section !== 'tracking') return crumbs;
+    const context = listParams(parseOrdersQuery(route.queryParamMap, section === 'orders' && this.permissions.can('finance.read')));
+    return crumbs.map(crumb => crumb.path === navigation[section].path ? { ...crumb, queryParams: context } : crumb);
   });
   protected readonly drawerOpen = signal(false);
 

@@ -129,7 +129,7 @@ textarea.ui-control { min-height: 5.5rem; resize: vertical; }
 .ui-table-sticky { max-height: 28rem; }
 .ui-table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: var(--ui-table-min-width, 0); font-size: var(--type-table); }
 .ui-table :is(th, td) { padding: var(--space-2) var(--space-3); text-align: start; overflow-wrap: anywhere; }
-.ui-table th { height: var(--height-table-row); background: var(--color-sidebar); color: var(--color-text-secondary); font-weight: 600; }
+.ui-table th { overflow-wrap: var(--ui-table-header-wrap, anywhere); height: var(--height-table-row); background: var(--color-sidebar); color: var(--color-text-secondary); font-weight: 600; }
 .ui-table-sticky th { position: sticky; z-index: var(--z-sticky); top: 0; }
 .ui-table td { border-top: 1px solid var(--color-border-light); height: var(--height-table-row); }
 .ui-table tbody tr:hover { background: var(--color-hover); }

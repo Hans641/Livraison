@@ -49,6 +49,15 @@ public class IncidentServiceImpl implements IncidentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Page<IncidentResponse> listerPourCommande(Long commandeId, Pageable pageable) {
+        if (!commandeRepository.existsById(commandeId)) {
+            throw new ResourceNotFoundException("Commande introuvable : id=" + commandeId);
+        }
+        return incidentRepository.findByCommandeId(commandeId, pageable).map(incidentMapper::toResponse);
+    }
+
+    @Override
     @Transactional
     public IncidentResponse resoudre(Long incidentId, String resolution) {
         Incident incident = incidentRepository.findById(incidentId)

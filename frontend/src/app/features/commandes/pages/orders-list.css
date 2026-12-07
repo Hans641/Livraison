@@ -1,5 +1,6 @@
 .orders-page { display: grid; min-width: 0; gap: var(--space-5); }
 .orders-results { min-width: 0; --ui-table-min-width: 52rem; }
+.tracking-results { --ui-table-min-width: 67rem; --ui-table-header-wrap: normal; }
 .orders-results ui-data-table { display: block; min-width: 0; }
 .orders-toolbar { display: grid; gap: var(--space-3); padding: var(--space-4); }
 .orders-footer { padding: var(--space-3) var(--space-4); }

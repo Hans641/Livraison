@@ -2,12 +2,15 @@ package com.example.livraison;
 
 import com.example.livraison.entity.Client;
 import com.example.livraison.entity.Commande;
+import com.example.livraison.entity.Livreur;
 import com.example.livraison.entity.Utilisateur;
 import com.example.livraison.entity.enums.PrioriteCommande;
 import com.example.livraison.entity.enums.Role;
 import com.example.livraison.entity.enums.StatutCommande;
+import com.example.livraison.entity.enums.StatutLivreur;
 import com.example.livraison.repository.ClientRepository;
 import com.example.livraison.repository.CommandeRepository;
+import com.example.livraison.repository.LivreurRepository;
 import com.example.livraison.repository.UtilisateurRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -38,6 +41,7 @@ class OrdersBrowserE2eTests {
     @Autowired private UtilisateurRepository users;
     @Autowired private ClientRepository clients;
     @Autowired private CommandeRepository orders;
+    @Autowired private LivreurRepository couriers;
     @Autowired private PasswordEncoder encoder;
     @LocalServerPort private int port;
 
@@ -65,6 +69,12 @@ class OrdersBrowserE2eTests {
 
         runBrowser("scripts/orders.browser.mjs", password);
         runBrowser("scripts/order-editor.browser.mjs", password);
+        users.save(Utilisateur.builder().username("lecture-test").password(encoder.encode(password)).role(Role.USER).build());
+        couriers.save(Livreur.builder().nom("Équipe Cyclo").telephone("0000000000").vehicule("Vélo cargo")
+                .zoneActivite("Secteur 1").statut(StatutLivreur.DISPONIBLE).capaciteMaximale(10.0).build());
+        couriers.save(Livreur.builder().nom("Équipe Transit").telephone("0000000000").vehicule("Utilitaire")
+                .zoneActivite("Secteur Sud").statut(StatutLivreur.DISPONIBLE).capaciteMaximale(10.0).build());
+        runBrowser("scripts/tracking.browser.mjs", password);
     }
 
     private void runBrowser(String script, String password) throws Exception {

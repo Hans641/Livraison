@@ -25,6 +25,7 @@ import com.example.livraison.util.CodeGenerator;
 import com.example.livraison.util.PrixCalculator;
 import com.example.livraison.util.ScoreCalculator;
 import lombok.RequiredArgsConstructor;
+import com.example.livraison.dto.response.AssignmentCandidate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -128,6 +129,17 @@ public class CommandeServiceImpl implements CommandeService {
                 .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Page<AssignmentCandidate> candidatsAttribution(Long commandeId, String recherche, Pageable pageable) {
+        Commande commande = trouver(commandeId);
+        verifierCommandeAssignable(commande);
+        return livreurRepository.findCandidates(StatutLivreur.DISPONIBLE, commande.getPoids(), recherche,
+                        STATUTS_ACTIFS_LIVREUR, commande.getDatePrevue(), pageable)
+                .map(livreur -> new AssignmentCandidate(livreur.getId(), livreur.getNom(), livreur.getStatut(),
+                        livreur.getZoneActivite(), livreur.getVehicule(), livreur.getCapaciteMaximale()));
+    }
+
     /**
      * Attribution automatique (ou manuelle si livreurIdOuNull est fourni).
      * Recherche les livreurs eligibles : disponibles, capacite suffisante,
@@ -138,10 +150,7 @@ public class CommandeServiceImpl implements CommandeService {
     public CommandeResponse assigner(Long commandeId, Long livreurIdOuNull) {
         Commande commande = trouver(commandeId);
 
-        if (commande.getStatut() != StatutCommande.CREEE) {
-            throw new InvalidOperationException("Seule une commande CREEE peut etre assignee (statut actuel : " + commande.getStatut() + ")");
-        }
-
+        verifierCommandeAssignable(commande);
         Livreur livreur;
         if (livreurIdOuNull != null) {
             livreur = livreurRepository.findById(livreurIdOuNull)
@@ -164,6 +173,12 @@ public class CommandeServiceImpl implements CommandeService {
         return commandeMapper.toResponse(commandeRepository.save(commande));
     }
 
+    private void verifierCommandeAssignable(Commande commande) {
+        if (commande.getStatut() != StatutCommande.CREEE) {
+            throw new InvalidOperationException("Seule une commande CREEE peut etre assignee (statut actuel : " + commande.getStatut() + ")");
+        }
+    }
+
     private void verifierEligibilite(Livreur livreur, Commande commande) {
         if (livreur.getStatut() != StatutLivreur.DISPONIBLE) {
             throw new BusinessException("Le livreur n'est pas disponible (statut : " + livreur.getStatut() + ")");
@@ -171,8 +186,7 @@ public class CommandeServiceImpl implements CommandeService {
         if (livreur.getCapaciteMaximale() < commande.getPoids()) {
             throw new BusinessException("Le livreur n'a pas la capacite suffisante pour cette commande");
         }
-        List<StatutCommande> statutsActifs = List.of(StatutCommande.ASSIGNEE, StatutCommande.PRISE_EN_CHARGE, StatutCommande.EN_TRANSIT);
-        List<Commande> enCours = commandeRepository.findByLivreurIdAndStatutIn(livreur.getId(), statutsActifs);
+        List<Commande> enCours = commandeRepository.findByLivreurIdAndStatutIn(livreur.getId(), STATUTS_ACTIFS_LIVREUR);
         boolean conflit = enCours.stream().anyMatch(c -> c.getDatePrevue().equals(commande.getDatePrevue()));
         if (conflit) {
             throw new BusinessException("Le livreur a deja une livraison prevue au meme horaire");

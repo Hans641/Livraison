@@ -1,14 +1,14 @@
 <div class="order-detail">
-  <a class="order-back ui-secondary" routerLink="/commandes" [queryParams]="back()">
-    <lucide-icon [img]="arrow" [size]="16" aria-hidden="true" /> Retour aux commandes
+  <a class="order-back ui-secondary" [routerLink]="sectionPath" [queryParams]="back()">
+    <lucide-icon [img]="arrow" [size]="16" aria-hidden="true" /> {{ tracking ? 'Retour au suivi' : 'Retour aux commandes' }}
   </a>
 
   @let result = state();
   @if (result.loading) {
-    <app-page-heading title="Détail de la commande" />
+    <app-page-heading [title]="tracking ? 'Détail du suivi' : 'Détail de la commande'" />
     <section class="surface p-5"><ui-skeleton kind="form" label="Chargement de la commande" /></section>
   } @else if (result.error; as error) {
-    <app-page-heading title="Détail de la commande" />
+    <app-page-heading [title]="tracking ? 'Détail du suivi' : 'Détail de la commande'" />
     <section class="surface">
       <ui-error-state
         [title]="error.status === 404 ? 'Commande introuvable' : error.status === 403 ? 'Accès refusé' : 'Chargement impossible'"
@@ -17,17 +17,22 @@
     </section>
   } @else if (result.data; as order) {
     <app-page-heading [title]="order.numero" description="Informations et avancement de la commande.">
-      <app-order-actions page-actions [order]="order" (editRequested)="editOrder(order.id)" (changed)="refresh()" />
+      <div page-actions class="ui-cluster">
+        @if (tracking) { <button uiButton variant="outline" (click)="refresh()">Actualiser</button> }
+        <app-order-actions [showEditing]="!tracking" [order]="order" (editRequested)="editOrder(order.id)" (changed)="refresh()" />
+      </div>
     </app-page-heading>
 
     <div class="order-sections">
       <section class="surface order-section" aria-labelledby="order-general">
         <h2 id="order-general" class="ui-section-title">Informations générales</h2>
         <dl>
-          <div><dt>Statut</dt><dd class="ui-cluster">
-            <app-order-status [status]="order.statut" />
-            @if (order.enRetard) { <ui-status-badge label="En retard" tone="warning" /> }
-          </dd></div>
+          @if (!tracking || order.enRetard) {
+            <div><dt>Statut</dt><dd class="ui-cluster">
+              @if (!tracking) { <app-order-status [status]="order.statut" /> }
+              @if (order.enRetard) { <ui-status-badge label="En retard" tone="warning" /> }
+            </dd></div>
+          }
           <div><dt>Priorité</dt><dd>{{ priorities[order.priorite] }}</dd></div>
           <div><dt>Créée le</dt><dd>{{ formatDate(order.dateCreation, true) }}</dd></div>
           <div><dt>Poids et volume</dt><dd>{{ order.poids }} kg · {{ order.volume }} m³</dd></div>
@@ -60,16 +65,8 @@
         </section>
       }
 
-      @if (events().length) {
-        <section class="surface order-section" aria-labelledby="order-events">
-          <h2 id="order-events" class="ui-section-title">Jalons enregistrés</h2>
-          <ol class="order-events">
-            @for (event of events(); track event.label) {
-              <li><span>{{ event.label }}</span><span class="ui-secondary">{{ formatDate(event.date, true) }}</span></li>
-            }
-          </ol>
-        </section>
-      }
+      <app-delivery-timeline class="surface order-section" [order]="order" [showStatus]="tracking" />
+      <app-delivery-incidents class="surface order-section" [orderId]="order.id" />
     </div>
   }
 </div>

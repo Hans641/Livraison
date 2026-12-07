@@ -6,6 +6,7 @@ import com.example.livraison.dto.request.IncidentRequest;
 import com.example.livraison.dto.request.OrderEstimateRequest;
 import com.example.livraison.dto.request.PreuveLivraisonRequest;
 import com.example.livraison.dto.request.UpdateCommandeRequest;
+import com.example.livraison.dto.response.AssignmentCandidate;
 import com.example.livraison.dto.response.CommandeResponse;
 import com.example.livraison.dto.response.OrderSummary;
 import com.example.livraison.dto.response.IncidentResponse;
@@ -100,6 +101,26 @@ public class CommandeRestController {
     @PutMapping("/{id}")
     public CommandeResponse modifier(@PathVariable Long id, @Valid @RequestBody UpdateCommandeRequest req) {
         return commandeService.modifier(id, req);
+    }
+
+    @GetMapping("/{id}/assignment-candidates")
+    public Page<AssignmentCandidate> candidates(@PathVariable Long id,
+                                               @RequestParam(defaultValue = "") String recherche,
+                                               @PageableDefault(size = 5) Pageable pageable) {
+        if (recherche.length() > 100 || pageable.getPageSize() > 50 || pageable.getPageNumber() > 100_000) {
+            throw new InvalidOperationException("Paramètres de recherche des livreurs invalides.");
+        }
+        var page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("nom", "id"));
+        return commandeService.candidatsAttribution(id, recherche.strip(), page);
+    }
+
+    @GetMapping("/{id}/incidents")
+    public Page<IncidentResponse> orderIncidents(@PathVariable Long id, @PageableDefault(size = 5) Pageable pageable) {
+        if (pageable.getPageSize() > 50 || pageable.getPageNumber() > 100_000) {
+            throw new InvalidOperationException("La pagination dépasse les limites autorisées.");
+        }
+        var page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(Sort.Direction.DESC, "date", "id"));
+        return incidentService.listerPourCommande(id, page);
     }
 
     @PostMapping("/{id}/assign")

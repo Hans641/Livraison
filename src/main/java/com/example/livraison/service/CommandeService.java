@@ -6,12 +6,14 @@ import com.example.livraison.dto.request.UpdateCommandeRequest;
 import com.example.livraison.dto.response.CommandeResponse;
 import com.example.livraison.dto.response.PreuveLivraisonResponse;
 import com.example.livraison.entity.enums.StatutCommande;
+import com.example.livraison.dto.response.AssignmentCandidate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
 public interface CommandeService {
+    Page<AssignmentCandidate> candidatsAttribution(Long commandeId, String recherche, Pageable pageable);
 
     CommandeResponse creer(CreateCommandeRequest req);
 

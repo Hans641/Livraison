@@ -4,13 +4,8 @@ import { ApiService } from '../../core/http/api.service';
 import { apiParams } from '../../core/http/api-params';
 import type { StatTrend } from '../../shared/components/ui/stat-card/stat-card';
 
-export const periods = [
-  { id: 'today', label: 'Aujourd’hui' }, { id: 'week', label: '7 derniers jours' },
-  { id: 'days30', label: '30 derniers jours' }, { id: 'month', label: 'Ce mois' },
-  { id: 'lastMonth', label: 'Mois précédent' }, { id: 'custom', label: 'Personnalisée' },
-] as const;
-export type Period = typeof periods[number]['id'];
-export interface DateFilter { period: Period; from?: string; to?: string }
+import type { DateFilter } from '../../shared/analytics/periods';
+
 export interface ActivityDay { date: string; created: number; delivered: number }
 export interface DashboardActivity {
   from: string; to: string; today: string; previousFrom: string; previousTo: string;

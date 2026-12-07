@@ -84,6 +84,7 @@ class OrdersBrowserE2eTests {
         runBrowser("scripts/incidents.browser.mjs", password);
         createDashboardActivity();
         runBrowser("scripts/dashboard.browser.mjs", password);
+        runBrowser("scripts/analytics.browser.mjs", password);
     }
 
     private void runBrowser(String script, String password) throws Exception {

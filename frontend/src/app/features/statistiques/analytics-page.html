@@ -1,0 +1,142 @@
+<div class="analytics-page">
+  <app-page-heading title="Statistiques" description="Analysez les volumes, les délais et la qualité des opérations." />
+  <nav class="analytics-tabs surface" aria-label="Sections des statistiques">
+    @for (item of sections; track item.id) {
+      <button uiButton variant="ghost" [attr.aria-pressed]="!reports() && section().id === item.id" (click)="choose(item.id)">{{ item.label }}</button>
+    }
+    <button uiButton variant="ghost" [attr.aria-pressed]="reports()" (click)="choose(section().id, true)">Rapports</button>
+  </nav>
+  <form class="surface analytics-panel analytics-filters" [formGroup]="form" (ngSubmit)="apply()">
+    <ui-form-field label="Période" controlId="analytics-period">
+      <select uiInput formControlName="period">
+        @for (period of periods; track period.id) { <option [value]="period.id">{{ period.label }}</option> }
+      </select>
+    </ui-form-field>
+    @if (form.controls.period.value === 'custom') {
+      <ui-form-field label="Début" controlId="analytics-from"><input uiDateInput formControlName="from" required /></ui-form-field>
+      <ui-form-field label="Fin" controlId="analytics-to"><input uiDateInput formControlName="to" required /></ui-form-field>
+    }
+    <ui-form-field label="Comparaison" controlId="analytics-comparison">
+      <select uiInput formControlName="compare">
+        <option value="none">Aucune</option><option value="previous">Période précédente</option>
+        <option value="month">Mois civil précédent</option><option value="year">Année précédente</option>
+        <option value="custom">Référence personnalisée</option>
+      </select>
+    </ui-form-field>
+    @if (form.controls.compare.value === 'custom') {
+      <ui-form-field label="Début de référence" controlId="analytics-reference-from"><input uiDateInput formControlName="refFrom" required /></ui-form-field>
+      <ui-form-field label="Fin de référence" controlId="analytics-reference-to"><input uiDateInput formControlName="refTo" required /></ui-form-field>
+    }
+    <ui-form-field label="Zone exacte" controlId="analytics-zone"><input uiInput formControlName="zone" maxlength="255" /></ui-form-field>
+    <ui-form-field label="Identifiant du livreur" controlId="analytics-driver"><input uiInput type="number" min="1" step="1" formControlName="driver" /></ui-form-field>
+    <div class="ui-cluster"><button uiButton variant="primary" type="submit">Appliquer</button>
+      <button uiButton variant="ghost" (click)="reset()">Réinitialiser</button></div>
+    @if (problem()) { <p class="ui-field-error" role="alert">{{ problem() }}</p> }
+  </form>
+  @if (reports()) {
+    <section class="surface analytics-panel analytics-filters" aria-label="Rapport à consulter">
+      <ui-form-field label="Rapport" controlId="analytics-report">
+        <select uiInput #report [value]="section().id" (change)="selectReport(report.value)">
+          @for (item of sections; track item.id) { <option [value]="item.id" [selected]="section().id === item.id">{{ item.label }}</option> }
+        </select>
+      </ui-form-field>
+      <button uiButton variant="outline" [disabled]="exporting() || !state()?.data" (click)="download()">
+        {{ exporting() ? 'Exportation…' : 'Exporter le rapport CSV' }}
+      </button>
+      @if (exportProblem()) { <p role="alert" class="ui-field-error">{{ exportProblem() }}</p> }
+    </section>
+  }
+  @if (state()?.data; as data) {
+    <header class="analytics-heading">
+      <div><h2 class="ui-section-title">{{ reports() ? 'Rapport · ' : '' }}{{ section().label }}</h2>
+        <p class="ui-caption">{{ date(data.period.from) }} – {{ date(data.period.to) }}
+          @if (data.reference; as reference) { · Référence {{ date(reference.from) }} – {{ date(reference.to) }} }
+        </p>
+        @if (data.zone || data.driver) {
+          <p class="ui-caption">@if (data.zone) { Zone {{ data.zone }} } @if (data.driver) { · Livreur nº {{ data.driver }} }</p>
+        }
+        @if (reports()) { <p class="ui-caption">Généré le {{ timestamp.format(generatedAt(data.generatedAt)) }} · Le CSV contient la page de ventilation affichée.</p> }
+      </div>
+    </header>
+    @if (!comparable(data)) {
+      <ui-alert tone="info" title="Durées différentes">Les volumes bruts restent consultables. Les écarts de volumes sont masqués. Les taux restent comparables en points.</ui-alert>
+    }
+    <div class="analytics-metrics">
+      @for (metric of data.metrics; track metric.label) {
+        <article class="surface analytics-panel analytics-metric">
+          <h3 class="ui-section-title">{{ metric.label }}</h3>
+          <p class="analytics-value">{{ format(metric.value) }} @if (metric.value !== null && !['nombre', 'moyenne'].includes(metric.unit)) { <span>{{ metric.unit }}</span> }</p>
+          @if (data.reference) { <p class="ui-caption">Référence {{ format(metric.reference) }} · Écart {{ change(metric, data) }}</p> }
+          <p class="ui-caption">{{ metric.definition }}</p>
+        </article>
+      }
+    </div>
+    <section class="surface analytics-panel ui-stack">
+      <h3 class="ui-section-title">{{ section().series }}</h3>
+      <app-analytics-chart [current]="data.series" [reference]="data.referenceSeries" />
+    </section>
+    <section class="surface analytics-panel ui-stack">
+      <header class="ui-cluster analytics-heading">
+        <h3 class="ui-section-title">{{ data.breakdown }}</h3>
+        @if (['drivers', 'orders', 'deliveries', 'finance'].includes(data.section)) {
+          <ui-form-field label="Tri" controlId="analytics-sort">
+            <select uiInput #tri [value]="query().sort" (change)="sort(tri.value === 'label' ? 'label' : 'volume')">
+              <option value="volume" [selected]="query().sort === 'volume'">Valeur décroissante</option>
+              <option value="label" [selected]="query().sort === 'label'">Libellé</option>
+            </select>
+          </ui-form-field>
+        }
+      </header>
+      @if (data.rows.length) {
+        <div class="analytics-scroll" tabindex="0" role="region" [attr.aria-label]="data.breakdown">
+          <table>
+            <thead><tr><th scope="col">Groupe</th><th scope="col">{{ data.section === 'finance' ? 'Montant · Ar' : 'Volume' }}</th>
+              @if (data.section === 'drivers') { <th scope="col">Ponctuelles</th><th scope="col">Ponctualité</th> }
+              @if (data.section === 'incidents') { <th scope="col">Ouverts</th><th scope="col">Part cumulée</th> }
+              @if (data.section === 'finance') { <th scope="col">Commandes</th> }
+            </tr></thead>
+            <tbody>
+              @for (row of data.rows; track row.id ?? row.label) {
+                <tr><th scope="row">@if (row.id !== null) { <a [routerLink]="['/livreurs', row.id]">{{ row.label }}</a> } @else { {{ label(row, data) }} }</th>
+                  <td>{{ format(row.value) }}</td>
+                  @if (['drivers', 'incidents', 'finance'].includes(data.section)) { <td>{{ format(row.detail) }}</td> }
+                  @if (['drivers', 'incidents'].includes(data.section)) { <td>{{ format(row.share) }} @if (row.share !== null) { % }</td> }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (data.page || data.hasNext) {
+          <div class="ui-cluster">
+            <button uiButton variant="outline" [disabled]="data.page === 0" (click)="move(data.page - 1)">Précédente</button>
+            <span class="ui-caption">Page {{ data.page + 1 }}</span>
+            <button uiButton variant="outline" [disabled]="!data.hasNext" (click)="move(data.page + 1)">Suivante</button>
+          </div>
+        }
+      } @else { <p class="ui-secondary">Aucun résultat pour ces filtres.</p> }
+    </section>
+    @if (data.section === 'orders') {
+      <section class="surface analytics-panel ui-stack">
+        <h3 class="ui-section-title">Créations par jour et heure</h3>
+        @if (data.heatmap.length) {
+          <p class="ui-caption">Plus la cellule est foncée, plus le volume est élevé. Heures civiles de l’application.</p>
+          <div class="analytics-scroll" tabindex="0" role="region" aria-label="Créations par jour et heure">
+            <table class="analytics-heat">
+              <thead><tr><th scope="col">Jour</th>@for (hour of hours; track hour) { <th scope="col">{{ hour }} h</th> }</tr></thead>
+              <tbody>@for (day of weekdays; track day; let index = $index) {
+                <tr><th scope="row">{{ day }}</th>@for (hour of hours; track hour) {
+                  @let count = heatmap().get((index + 1) + '-' + hour) ?? 0;
+                  <td [style.background]="count ? 'color-mix(in srgb, var(--color-primary) ' + (15 + 38 * count / heatMax()) + '%, var(--color-surface))' : null">{{ count }}</td>
+                }</tr>
+              }</tbody>
+            </table>
+          </div>
+        } @else { <p class="ui-secondary">Aucune création horodatée dans cette période.</p> }
+      </section>
+    }
+  } @else if (state()?.error; as error) {
+    <ui-alert tone="warning" title="Rapport indisponible">{{ error.message }} <button uiButton variant="outline" (click)="retry()">Réessayer</button></ui-alert>
+  } @else {
+    <section class="surface analytics-panel"><ui-skeleton kind="table" label="Chargement du rapport" /></section>
+  }
+</div>

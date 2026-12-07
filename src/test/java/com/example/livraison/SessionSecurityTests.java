@@ -627,6 +627,56 @@ class SessionSecurityTests {
                 .andExpect(jsonPath("$.recentOrders[0].adresseLivraison").doesNotHaveJsonPath());
     }
 
+    @Test
+    void analyticsUsesBusinessDatesAndPreservesFinancialPermissions() throws Exception {
+        String api = "/api/statistics/analytics";
+        var manager = login(Role.MANAGER);
+        var operator = login(Role.OPERATOR);
+        var user = login(Role.USER);
+        var from = java.time.LocalDate.of(2024, 2, 29);
+        var courier = deliverer("Coursier test", "=Secteur", 30.0, StatutLivreur.DISPONIBLE);
+        var delivered = sampleOrder();
+        delivered.setDateCreation(from.minusDays(1).atTime(8, 0));
+        delivered.setStatut(StatutCommande.LIVREE);
+        delivered.setDateDebutTransit(from.atStartOfDay());
+        delivered.setDateLivraisonEffective(from.atTime(2, 30));
+        delivered.setDatePrevue(from.atTime(2, 30));
+        delivered.setLivreur(courier);
+        orders.saveAndFlush(delivered);
+        var created = sampleOrder();
+        created.setDateCreation(from.atTime(9, 0));
+        created.setZone("=Secteur");
+        created.setPrix(1234.56);
+        orders.saveAndFlush(created);
+        var excluded = sampleOrder();
+        excluded.setDateCreation(from.plusDays(1).atStartOfDay());
+        orders.saveAndFlush(excluded);
+
+        mvc.perform(get(api)).andExpect(status().isUnauthorized());
+        mvc.perform(get(api).session(operator)).andExpect(status().isForbidden());
+        mvc.perform(get(api + "/export").session(user)).andExpect(status().isForbidden());
+        var filters = org.springframework.util.MultiValueMap.<String, String>fromSingleValue(
+                java.util.Map.of("period", "custom", "from", "2024-02-29", "to", "2024-02-29"));
+        mvc.perform(get(api).session(manager).params(filters).param("section", "orders"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.metrics[0].value").value(1))
+                .andExpect(jsonPath("$.metrics[0].reference").value(1)).andExpect(jsonPath("$.heatmap[0].label").value("5-9"))
+                .andExpect(jsonPath("$.series[0].label").value("2024-02-29"));
+        mvc.perform(get(api).session(manager).params(filters).param("section", "drivers").param("driver", courier.getId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.metrics[0].value").value(1))
+                .andExpect(jsonPath("$.metrics[2].value").value(100)).andExpect(jsonPath("$.metrics[3].value").value(2.5))
+                .andExpect(jsonPath("$.rows[0].id").value(courier.getId()));
+        mvc.perform(get(api).session(manager).params(filters).param("section", "finance"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.metrics[0].value").value(1234.56));
+        mvc.perform(get(api + "/export").session(manager).params(filters).param("section", "finance"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(content().string(containsString("'=Secteur")))
+                .andExpect(content().string(not(containsString("adresseLivraison"))));
+        mvc.perform(get(api).session(manager).params(filters).param("section", "incidents"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.metrics[0].value").value(0));
+        mvc.perform(get(api).session(manager).param("period", "custom").param("from", "2020-01-01").param("to", "2024-01-01"))
+                .andExpect(status().isBadRequest());
+    }
+
     private Livreur deliverer(String name, String zone, double capacity, StatutLivreur state) {
         return deliverers.save(Livreur.builder().nom(name).zoneActivite(zone).telephone("0000000000")
                 .vehicule("Vélo").statut(state).capaciteMaximale(capacity).build());

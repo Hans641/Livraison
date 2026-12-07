@@ -3,12 +3,7 @@ import type { ActivityDay, DashboardActivity } from './dashboard-data';
 import { orderBadges } from '../../shared/components/ui/status-badge/status-badge';
 import { formatDate, orderStatuses } from '../commandes/order-view';
 
-let chartLibrary: Promise<typeof import('chart.js').Chart> | undefined;
-const loadChart = () => chartLibrary ??= import('chart.js').then(library => {
-  library.Chart.register(library.BarController, library.BarElement, library.CategoryScale, library.LinearScale,
-    library.DoughnutController, library.ArcElement, library.Tooltip);
-  return library.Chart;
-});
+import { loadChart } from '../../shared/analytics/chart-library';
 
 @Component({
   selector: 'app-dashboard-chart',

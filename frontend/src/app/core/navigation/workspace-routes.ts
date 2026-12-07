@@ -71,7 +71,8 @@ export const workspaceRoutes: Routes = [
     loadComponent: () => import('../../features/incidents/incident-detail').then(m => m.IncidentDetail) },
   { ...pending('incidents'),
     loadComponent: () => import('../../features/incidents/incident-list').then(m => m.IncidentList) },
-  pending('statistics'),
+  { ...pending('statistics'),
+    loadComponent: () => import('../../features/statistiques/analytics-page').then(m => m.AnalyticsPage) },
 ];
 
 export function authorizedReturnUrl(candidate: string | null | undefined, role?: Role): string {

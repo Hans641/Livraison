@@ -4,7 +4,7 @@
 
 Le socle Angular 21 de l’étape 2 accueille désormais un système de composants commun et un catalogue interactif. La capture mobile fournie pendant cette étape sert de référence pour l’ordre palette, typographie, boutons et badges, l’orange, les séparateurs et les surfaces. Les écrans métier, la navigation principale et le dashboard définitifs appartiennent aux étapes suivantes.
 
-Le code de départ est le commit `222a1a1` de la copie locale `Livraison`. Le dépôt cible annoncé, `Hans641/Livraison_angular`, a renvoyé 403 à une lecture Git. Le développement a donc continué localement sur le socle de l’étape 2.
+Le code de départ est le commit `222a1a1` du dépôt GitHub `Hans641/Livraison`. Ce dépôt est la référence pour les étapes de migration et leurs publications.
 
 ## 2. Architecture du Design System
 
@@ -121,7 +121,7 @@ En mobile, l’ordre des quatre premières sections, les cinq aplats, les sépar
 
 ## 15. Limitations
 
-Les exemples du catalogue restent isolés. Le chargement, les cas d’erreur et la confirmation restent des démonstrations. La connexion Angular, les données métier et le design de la navigation finale attendent leurs étapes dédiées. Les captures concernent Chromium. Safari, Firefox et un lecteur d’écran physique restent à vérifier avant une recette multi-navigateurs. L’accès au dépôt GitHub privé cible n’a pas été établi.
+Les exemples du catalogue restent isolés. Le chargement, les cas d’erreur et la confirmation restent des démonstrations. La connexion Angular, les données métier et le design de la navigation finale attendent leurs étapes dédiées. Les captures concernent Chromium. Safari, Firefox et un lecteur d’écran physique restent à vérifier avant une recette multi-navigateurs.
 
 ## 16. Étape suivante
 

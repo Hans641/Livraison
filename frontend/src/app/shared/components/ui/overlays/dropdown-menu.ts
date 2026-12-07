@@ -1,5 +1,6 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, type TemplateRef } from '@angular/core';
 import { ChevronDown, Ellipsis, LucideAngularModule, type LucideIconData } from 'lucide-angular';
 import { Button } from '../button/button';
 
@@ -13,11 +14,15 @@ export interface MenuItem {
 
 @Component({
   selector: 'ui-dropdown-menu',
-  imports: [Button, CdkMenu, CdkMenuItem, CdkMenuTrigger, LucideAngularModule],
+  imports: [Button, NgTemplateOutlet, CdkMenu, CdkMenuItem, CdkMenuTrigger, LucideAngularModule],
   template: `
-    <button uiButton [variant]="iconOnly() ? 'icon' : 'outline'" size="small"
-      [icon]="iconOnly() ? more : triggerIcon()" [label]="iconOnly() ? label() : undefined"
-      iconPosition="end" [cdkMenuTriggerFor]="menu">@if (!iconOnly()) { {{ label() }} }</button>
+    <button uiButton [variant]="triggerContent() ? 'ghost' : iconOnly() ? 'icon' : 'outline'" size="small"
+      [class]="triggerClass()" [icon]="hideTriggerIcon() ? undefined : iconOnly() ? more : triggerIcon()"
+      [label]="iconOnly() || triggerContent() ? label() : undefined"
+      iconPosition="end" [cdkMenuTriggerFor]="menu">
+      @if (triggerContent(); as content) { <ng-container [ngTemplateOutlet]="content" /> }
+      @else if (!iconOnly()) { {{ label() }} }
+    </button>
     <ng-template #menu>
       <div class="ui-menu" cdkMenu [attr.aria-label]="label()">
         @for (item of items(); track item.id) {
@@ -36,6 +41,9 @@ export class DropdownMenu {
   readonly label = input('Actions');
   readonly triggerIcon = input<LucideIconData>(ChevronDown);
   readonly iconOnly = input(false);
+  readonly triggerContent = input<TemplateRef<unknown>>();
+  readonly triggerClass = input('');
+  readonly hideTriggerIcon = input(false);
   protected readonly more = Ellipsis;
   readonly items = input.required<readonly MenuItem[]>();
   readonly selected = output<string>();

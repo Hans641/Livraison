@@ -9,7 +9,7 @@ import { Button } from '../button/button';
   imports: [Button, DialogModule],
   template: `
     <ng-template #panel>
-      <section [class]="isDrawer() ? 'ui-dialog ui-drawer-panel' : 'ui-dialog'">
+      <section class="ui-dialog" [class.ui-drawer-panel]="drawer()" [class.ui-drawer-start]="drawer() && drawerSide() === 'start'">
         <header><h2>{{ title() }}</h2>
           <button uiButton variant="icon" size="small" label="Fermer" [icon]="closeIcon" (click)="close()"></button>
         </header>
@@ -27,10 +27,11 @@ export class Modal {
   private ref?: DialogRef<boolean>;
   readonly title = input.required<string>();
   readonly drawer = input(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.localName === "ui-drawer");
+  readonly drawerSide = input<'start' | 'end'>('end');
+  readonly drawerWidth = input('min(100vw, 28rem)');
   readonly opened = output<void>();
   readonly closed = output<boolean>();
   protected readonly closeIcon = X;
-  protected isDrawer() { return this.drawer(); }
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.ref?.close());
@@ -38,7 +39,7 @@ export class Modal {
 
   open() {
     if (this.ref) return;
-    const drawer = this.isDrawer();
+    const drawer = this.drawer();
     const position = this.overlay.position().global();
     this.ref = this.dialog.open<boolean>(this.panel(), {
       ariaLabel: this.title(),
@@ -47,10 +48,10 @@ export class Modal {
       autoFocus: 'first-tabbable',
       restoreFocus: true,
       backdropClass: 'ui-overlay-backdrop',
-      width: drawer ? 'min(100vw, 28rem)' : 'min(calc(100vw - 2rem), 32rem)',
+      width: drawer ? this.drawerWidth() : 'min(calc(100vw - 2rem), 32rem)',
       maxWidth: '100vw',
       maxHeight: '100dvh',
-      positionStrategy: drawer ? position.right().top() : position.centerHorizontally().centerVertically(),
+      positionStrategy: drawer ? (this.drawerSide() === 'start' ? position.left() : position.right()).top() : position.centerHorizontally().centerVertically(),
     });
     this.ref.closed.subscribe(result => {
       this.ref = undefined;

@@ -170,6 +170,7 @@ textarea.ui-control { min-height: 5.5rem; resize: vertical; }
 .ui-dialog > footer { display: flex; justify-content: end; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }
 .ui-dialog > footer:empty { display: none; }
 .ui-drawer-panel { min-height: 100dvh; max-height: 100dvh; border-radius: 0; }
+.ui-drawer-start { --slide-from: -1rem; }
 .ui-drawer-panel .ui-dialog-content { flex: 1; }
 
 .ui-tooltip-anchor { position: relative; display: inline-flex; }

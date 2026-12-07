@@ -120,10 +120,8 @@ public class CommandeServiceImpl implements CommandeService {
 
     @Override
     public List<CommandeResponse> listerEnRetard() {
-        List<StatutCommande> statutsActifs = List.of(
-                StatutCommande.CREEE, StatutCommande.ASSIGNEE, StatutCommande.PRISE_EN_CHARGE, StatutCommande.EN_TRANSIT);
         return commandeRepository.findAll().stream()
-                .filter(c -> statutsActifs.contains(c.getStatut()))
+                .filter(c -> StatutCommande.A_SUIVRE.contains(c.getStatut()))
                 .filter(c -> c.getDatePrevue().isBefore(LocalDateTime.now()))
                 .map(commandeMapper::toResponse)
                 .toList();

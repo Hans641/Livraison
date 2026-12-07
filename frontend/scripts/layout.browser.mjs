@@ -67,10 +67,10 @@ async function noOverflow(page, width, height) {
 
 try {
   const { page, session } = await createPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, 'OPERATOR');
-  await goto(page, '/', 'Vue d’ensemble');
+  await goto(page, '/', 'Tableau de bord');
   const nav = page.getByRole('navigation', { name: 'Navigation principale', exact: true });
   assert.equal(new URL(page.url()).pathname, '/dashboard');
-  assert.equal(await page.title(), 'Vue d’ensemble');
+  assert.equal(await page.title(), 'Tableau de bord');
   assert.equal(await nav.getByRole('link').count(), 6);
   assert.equal(await nav.getByRole('link', { name: 'Livreurs' }).count(), 1);
   assert.equal(await nav.getByRole('link', { name: 'Statistiques' }).count(), 0);
@@ -146,7 +146,7 @@ try {
   assert.equal(await orders.getAttribute('aria-current'), 'location');
 
   const { page: responsive } = await createPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' }, 'USER');
-  await goto(responsive, '/dashboard', 'Vue d’ensemble');
+  await goto(responsive, '/dashboard', 'Tableau de bord');
   for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024]]) {
     await responsive.setViewportSize({ width, height });
     await responsive.getByRole('button', { name: width < 1280 ? 'Développer la barre latérale' : 'Réduire la barre latérale' }).waitFor();
@@ -157,7 +157,7 @@ try {
   const { page: mobile } = await createPage({
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
   }, 'OPERATOR');
-  await goto(mobile, '/dashboard', 'Vue d’ensemble');
+  await goto(mobile, '/dashboard', 'Tableau de bord');
   await noOverflow(mobile, 390, 844);
   const openNavigation = mobile.getByRole('button', { name: 'Ouvrir la navigation' });
   await openNavigation.waitFor();

@@ -1,0 +1,126 @@
+<div class="dashboard-page">
+  <app-page-heading title="Tableau de bord" description="Pilotez l’activité logistique et les opérations à traiter.">
+    @if (operational()) {
+      <form page-actions [formGroup]="calendar" class="ui-cluster dashboard-filters" (ngSubmit)="apply()">
+        <ui-form-field label="Période d’activité" controlId="dashboard-period">
+          <select uiInput formControlName="period" (change)="select()">
+            @for (period of periods; track period.id) { <option [value]="period.id">{{ period.label }}</option> }
+          </select>
+        </ui-form-field>
+        @if (custom()) {
+          <ui-form-field label="Début" controlId="dashboard-from"><input uiDateInput formControlName="from" /></ui-form-field>
+          <ui-form-field label="Fin" controlId="dashboard-to"><input uiDateInput formControlName="to" /></ui-form-field>
+          <button uiButton type="submit" variant="primary">Appliquer</button>
+        }
+        <button uiButton variant="outline" [icon]="icons.refresh" (click)="refresh()">Actualiser</button>
+      </form>
+    }
+  </app-page-heading>
+  @if (!operational()) {
+    <section class="surface dashboard-pad ui-stack">
+      <h2 class="ui-section-title">Bonjour {{ auth.currentUser()?.username }}</h2>
+      <p class="ui-secondary">Votre profil donne accès à la page d’accueil. Les indicateurs opérationnels sont réservés aux rôles habilités.</p>
+    </section>
+  } @else {
+    @if (invalid()) { <p class="ui-field-error" role="alert">{{ invalid() }}</p> }
+    @let stats = activity()?.data;
+    @let live = pulse()?.data;
+    <section class="dashboard-kpis" aria-label="Indicateurs clés">
+      <ui-stat-card label="Commandes créées" [icon]="icons.created" [loading]="activity()?.loading ?? true"
+        [value]="stats?.current?.created ?? null" [trend]="stats ? compare(stats.current.created, stats.previous.created) : undefined"
+        [description]="stats?.previous?.created ? 'Par rapport à la période précédente' : 'Période sélectionnée'" />
+      <ui-stat-card label="Livraisons terminées" [icon]="icons.delivered" [loading]="activity()?.loading ?? true"
+        [value]="stats?.current?.delivered ?? null" [trend]="stats ? compare(stats.current.delivered, stats.previous.delivered) : undefined"
+        [description]="stats?.previous?.delivered ? 'Par rapport à la période précédente' : 'Date réelle de livraison'" />
+      <ui-stat-card label="En attente d’attribution" [icon]="icons.pending" [loading]="pulse()?.loading ?? true"
+        [value]="live?.pending ?? null" description="Situation actuelle" />
+      <ui-stat-card label="Incidents ouverts" [icon]="icons.incidents" [loading]="pulse()?.loading ?? true"
+        [value]="live?.openIncidents ?? null" description="Situation actuelle" />
+    </section>
+
+    @if (activity()?.error; as error) {
+      <section class="surface dashboard-pad ui-stack">
+        <ui-alert title="Activité indisponible" tone="warning">{{ error.message }}</ui-alert>
+        <button uiButton variant="outline" (click)="retryActivity()">Réessayer l’activité</button>
+      </section>
+    } @else {
+      <div class="dashboard-charts">
+        <section class="surface dashboard-pad ui-stack">
+          <header class="dashboard-panel-heading">
+            <div><h2 class="ui-section-title">Activité logistique</h2>
+              <p class="ui-caption">{{ periodText() || 'Commandes et livraisons par jour' }}</p></div>
+          </header>
+          @if (stats) { <app-dashboard-chart mode="activity" [activity]="stats" /> }
+          @else { <ui-skeleton kind="form" label="Chargement de l’activité" /> }
+        </section>
+        <section class="surface dashboard-pad ui-stack">
+          <header><h2 class="ui-section-title">Répartition par statut</h2>
+            <p class="ui-caption">Statuts actuels des commandes créées sur la période.</p></header>
+          @if (stats) { <app-dashboard-chart mode="status" [activity]="stats" /> }
+          @else { <ui-skeleton kind="form" label="Chargement des statuts" /> }
+        </section>
+      </div>
+    }
+
+    <div class="dashboard-support">
+      <section class="surface dashboard-pad ui-stack">
+        <header class="dashboard-panel-heading"><h2 class="ui-section-title">Livreurs</h2><a routerLink="/livreurs" class="dashboard-link">Voir l’équipe</a></header>
+        @if (live; as snapshot) {
+          <dl class="dashboard-mini">
+            <div><dt>Total</dt><dd>{{ snapshot.couriers.total }}</dd></div>
+            <div><dt>Disponibles</dt><dd>{{ snapshot.couriers.available }}</dd></div>
+            <div><dt>En livraison</dt><dd>{{ snapshot.couriers.delivering }}</dd></div>
+            <div><dt>Indisponibles</dt><dd>{{ snapshot.couriers.unavailable }}</dd></div>
+            <div><dt>En pause</dt><dd>{{ snapshot.couriers.paused }}</dd></div>
+          </dl>
+          @if (snapshot.couriers.total === 0) { <p class="ui-caption">Aucun livreur enregistré.</p> }
+        } @else if (pulse()?.loading ?? true) { <ui-skeleton kind="stat" label="Chargement des livreurs" /> }
+        @else { <p class="ui-caption">État des livreurs indisponible.</p> }
+      </section>
+      <section class="surface dashboard-pad ui-stack">
+        <header class="dashboard-panel-heading"><h2 class="ui-section-title">À surveiller</h2><a routerLink="/suivi" class="dashboard-link">Suivi</a></header>
+        @if (live; as snapshot) {
+          <dl class="dashboard-mini">
+            <div><dt>Commandes en cours</dt><dd>{{ snapshot.moving }}</dd></div>
+            <div><dt>En retard</dt><dd [class.dashboard-warning]="snapshot.delayed > 0">{{ snapshot.delayed }}</dd></div>
+            <div><dt><a routerLink="/clients" class="dashboard-link">Clients</a></dt><dd>{{ snapshot.clients }}</dd></div>
+          </dl>
+          @if (snapshot.pending > 0 && snapshot.couriers.available === 0) { <p class="dashboard-warning">Aucun livreur disponible pour les commandes en attente.</p> }
+        } @else if (pulse()?.loading ?? true) { <ui-skeleton kind="stat" label="Chargement des opérations" /> }
+        @else { <p class="ui-caption">État opérationnel indisponible.</p> }
+      </section>
+      @if (permissions.can('finance.read')) {
+        <section class="surface dashboard-pad ui-stack">
+          <h2 class="ui-section-title">Montants des commandes</h2>
+          @if (activity()?.loading ?? true) { <ui-skeleton kind="stat" label="Chargement des montants" /> }
+          @else {
+            <dl class="dashboard-mini" aria-label="Indicateurs financiers">
+              <div><dt>Cumul</dt><dd>{{ amount(stats?.finance?.orderValue) }}</dd></div>
+              <div><dt>Moyenne</dt><dd>{{ amount(stats?.finance?.averageOrderValue) }}</dd></div>
+            </dl>
+            <p class="ui-caption">Prix renseignés des commandes créées sur la période. Encaissements non suivis.</p>
+          }
+        </section>
+      }
+    </div>
+
+    @if (live) { <app-dashboard-operations [pulse]="live" [financials]="permissions.can('finance.read')" /> }
+    @else if (pulse()?.error; as error) {
+      <section class="surface dashboard-pad ui-stack">
+        <ui-alert title="Opérations récentes indisponibles" tone="warning">{{ error.message }}</ui-alert>
+        <button uiButton variant="outline" (click)="refresh()">Réessayer les opérations</button>
+      </section>
+    } @else { <section class="surface dashboard-pad"><ui-skeleton kind="table" label="Chargement des opérations récentes" /></section> }
+
+    <section class="surface dashboard-pad ui-stack">
+      <h2 class="ui-section-title">Actions rapides</h2>
+      <div class="ui-cluster">
+        @if (permissions.can('orders.create')) { <a routerLink="/commandes/nouvelle" class="ui-button" data-variant="primary">Nouvelle commande</a> }
+        @if (permissions.can('orders.operate')) { <a routerLink="/suivi" [queryParams]="{ status: 'CREEE' }" class="ui-button" data-variant="outline">Attribuer une commande</a> }
+        @if (permissions.can('deliverers.manage')) { <a routerLink="/livreurs/nouveau" class="ui-button" data-variant="outline">Nouveau livreur</a> }
+        @if (permissions.can('clients.manage')) { <a routerLink="/clients/nouveau" class="ui-button" data-variant="outline">Nouveau client</a> }
+        @if (permissions.can('incidents.report')) { <a routerLink="/incidents/nouveau" class="ui-button" data-variant="outline">Signaler un incident</a> }
+      </div>
+    </section>
+  }
+</div>

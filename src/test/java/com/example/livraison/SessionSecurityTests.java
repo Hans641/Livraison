@@ -584,6 +584,49 @@ class SessionSecurityTests {
                 .andExpect(jsonPath("$.content[0].statut").value("ANNULEE"));
     }
 
+    @Test
+    void dashboardDateLaCreationEtLaLivraisonSeparémentEtProtègeLesMontants() throws Exception {
+        var manager = login(Role.MANAGER);
+        var operator = login(Role.OPERATOR);
+        var user = login(Role.USER);
+        var from = java.time.LocalDate.of(2026, 9, 16);
+        var to = from.plusDays(1);
+        var previous = sampleOrder();
+        previous.setDateCreation(from.minusDays(1).atTime(12, 0));
+        previous.setStatut(StatutCommande.LIVREE);
+        previous.setDateLivraisonEffective(from.atStartOfDay());
+        orders.saveAndFlush(previous);
+        var included = sampleOrder();
+        included.setDateCreation(from.atStartOfDay());
+        included.setPrix(2500.0);
+        orders.saveAndFlush(included);
+        var excluded = sampleOrder();
+        excluded.setDateCreation(to.plusDays(1).atStartOfDay());
+        orders.saveAndFlush(excluded);
+
+        String activity = "/api/dashboard/activity";
+        mvc.perform(get(activity)).andExpect(status().isUnauthorized());
+        mvc.perform(get(activity).session(user)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/dashboard/pulse").session(user)).andExpect(status().isForbidden());
+        mvc.perform(get(activity).session(operator).param("period", "custom").param("from", from.toString()).param("to", to.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.days.length()").value(2))
+                .andExpect(jsonPath("$.days[0].created").value(1)).andExpect(jsonPath("$.days[0].delivered").value(1))
+                .andExpect(jsonPath("$.statuses.CREEE").value(1)).andExpect(jsonPath("$.statuses.LIVREE").doesNotExist())
+                .andExpect(jsonPath("$.current.delivered").value(1)).andExpect(jsonPath("$.previous.created").value(1))
+                .andExpect(jsonPath("$.finance").doesNotHaveJsonPath());
+        mvc.perform(get(activity).session(manager).param("period", "custom").param("from", from.toString()).param("to", to.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.finance.orderValue").value(2500.0))
+                .andExpect(jsonPath("$.finance.averageOrderValue").value(2500.0));
+        mvc.perform(get(activity).session(manager).param("period", "custom").param("from", to.toString()).param("to", from.toString()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(activity).session(manager).param("period", "custom").param("from", "2025-01-01").param("to", "2025-01-01"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.current.created").value(0))
+                .andExpect(jsonPath("$.finance.orderValue").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(get("/api/dashboard/pulse").session(operator)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(2)).andExpect(jsonPath("$.recentOrders[0].prix").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.recentOrders[0].adresseLivraison").doesNotHaveJsonPath());
+    }
+
     private Livreur deliverer(String name, String zone, double capacity, StatutLivreur state) {
         return deliverers.save(Livreur.builder().nom(name).zoneActivite(zone).telephone("0000000000")
                 .vehicule("Vélo").statut(state).capaciteMaximale(capacity).build());

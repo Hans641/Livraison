@@ -3,14 +3,17 @@ package com.example.livraison;
 import com.example.livraison.entity.Client;
 import com.example.livraison.entity.Commande;
 import com.example.livraison.entity.Livreur;
+import com.example.livraison.entity.Incident;
 import com.example.livraison.entity.Utilisateur;
 import com.example.livraison.entity.enums.PrioriteCommande;
 import com.example.livraison.entity.enums.Role;
 import com.example.livraison.entity.enums.StatutCommande;
 import com.example.livraison.entity.enums.StatutLivreur;
+import com.example.livraison.entity.enums.TypeIncident;
 import com.example.livraison.repository.ClientRepository;
 import com.example.livraison.repository.CommandeRepository;
 import com.example.livraison.repository.LivreurRepository;
+import com.example.livraison.repository.IncidentRepository;
 import com.example.livraison.repository.UtilisateurRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -42,6 +45,7 @@ class OrdersBrowserE2eTests {
     @Autowired private ClientRepository clients;
     @Autowired private CommandeRepository orders;
     @Autowired private LivreurRepository couriers;
+    @Autowired private IncidentRepository incidents;
     @Autowired private PasswordEncoder encoder;
     @LocalServerPort private int port;
 
@@ -78,6 +82,8 @@ class OrdersBrowserE2eTests {
         runBrowser("scripts/deliverers.browser.mjs", password);
         runBrowser("scripts/clients.browser.mjs", password);
         runBrowser("scripts/incidents.browser.mjs", password);
+        createDashboardActivity();
+        runBrowser("scripts/dashboard.browser.mjs", password);
     }
 
     private void runBrowser(String script, String password) throws Exception {
@@ -94,6 +100,32 @@ class OrdersBrowserE2eTests {
             assertEquals(0, process.exitValue(), output.get(10, TimeUnit.SECONDS).replace(password, "[masqué]"));
         } finally {
             if (process.isAlive()) process.destroyForcibly();
+        }
+    }
+
+    private void createDashboardActivity() {
+        var sampleClients = clients.findAll();
+        var now = LocalDateTime.now();
+        var statuses = new StatutCommande[] { StatutCommande.CREEE, StatutCommande.ASSIGNEE,
+                StatutCommande.PRISE_EN_CHARGE, StatutCommande.EN_TRANSIT, StatutCommande.LIVREE,
+                StatutCommande.ANNULEE };
+        for (int day = 1; day <= 14; day++) {
+            for (int offset = 0; offset < (day * 5) % 7 + 1; offset++) {
+                var created = now.minusDays(day).withHour(8 + offset);
+                var status = statuses[(day + offset) % statuses.length];
+                var order = orders.save(Commande.builder().numero("VUE-%02d-%02d".formatted(day, offset))
+                        .client(sampleClients.get((day + offset) % sampleClients.size()))
+                        .adresseEnlevement("Hub de test").adresseLivraison("Relais de test").zone("Secteur Nord")
+                        .poids(2.0).volume(1.0).distance(12.0).prix(10_000.0 + day * 700)
+                        .priorite(PrioriteCommande.values()[0]).statut(status).dateCreation(created)
+                        .datePrevue(created.plusHours(5))
+                        .dateLivraisonEffective(status == StatutCommande.LIVREE ? created.plusHours(4) : null)
+                        .build());
+                if (day <= 2 && offset == 0) {
+                    incidents.save(Incident.builder().type(day == 1 ? TypeIncident.COLIS_ENDOMMAGE : TypeIncident.values()[0])
+                            .date(created.plusHours(1)).commande(order).build());
+                }
+            }
         }
     }
 

@@ -26,7 +26,8 @@ function editor(suffix: string, title: string, permission: Permission): Route {
 }
 
 export const workspaceRoutes: Routes = [
-  pending('overview'),
+  { ...pending('overview', '', 'Tableau de bord'),
+    loadComponent: () => import('../../features/dashboard/dashboard-page').then(m => m.DashboardPage) },
   editor('/nouvelle', 'Nouvelle commande', 'orders.create'),
   editor('/:id/modifier', 'Modifier la commande', 'orders.update'),
   { ...pending('orders', '/:id', 'Détail de la commande'),

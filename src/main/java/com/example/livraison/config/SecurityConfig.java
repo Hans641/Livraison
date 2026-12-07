@@ -72,7 +72,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/statistics/deliveries", "/api/statistics/revenue")
                         .hasAnyRole(MANAGEMENT)
-                        .requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/delayed", "/api/orders/summary", "/api/orders/{id}",
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard/activity", "/api/dashboard/pulse", "/api/orders", "/api/orders/delayed", "/api/orders/summary", "/api/orders/{id}",
                                 "/api/orders/{id}/tracking", "/api/orders/{id}/assignment-candidates", "/api/orders/{id}/incidents", "/api/clients", "/api/clients/{id}",
                                 "/api/clients/summary", "/api/clients/{id}/metrics", "/api/clients/{id}/orders",
                                 "/api/deliverers", "/api/deliverers/available", "/api/deliverers/summary", "/api/deliverers/{id}",

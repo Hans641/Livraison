@@ -1,0 +1,29 @@
+<div class="dashboard-operations">
+  <section class="surface dashboard-table">
+    <header class="dashboard-panel-heading dashboard-pad">
+      <div><h2 class="ui-section-title">Commandes récentes</h2><p class="ui-caption">Les cinq dernières créations, toutes dates.</p></div>
+      <a class="dashboard-link" routerLink="/commandes">Toutes les commandes</a>
+    </header>
+    <ng-template #reference let-order><a class="dashboard-link" [routerLink]="['/commandes', order.id]">{{ order.numero }}</a></ng-template>
+    <ng-template #status let-order><app-order-status [status]="order.statut" /></ng-template>
+    <ui-data-table label="Commandes récentes" [columns]="columns()" [rows]="pulse().recentOrders" [rowKey]="rowKey"
+      emptyLabel="Aucune commande enregistrée" />
+  </section>
+  <section class="surface dashboard-pad ui-stack">
+    <header class="dashboard-panel-heading">
+      <div><h2 class="ui-section-title">Incidents à traiter</h2><p class="ui-caption">Les incidents ouverts les plus anciens.</p></div>
+      <a class="dashboard-link" routerLink="/incidents" [queryParams]="{ open: 1 }">Tous les incidents</a>
+    </header>
+    <ul class="dashboard-issues">
+      @for (item of pulse().attention; track item.id) {
+        <li>
+          <div class="dashboard-panel-heading">
+            <a class="dashboard-link" [routerLink]="['/incidents', item.id]">INC-{{ item.id }} · {{ labels[item.type] }}</a>
+            <ui-status-badge label="Ouvert" tone="warning" />
+          </div>
+          <p class="ui-caption">{{ item.numeroCommande }} · {{ date(item.date, true) }}</p>
+        </li>
+      } @empty { <li class="ui-secondary">Aucun incident ouvert.</li> }
+    </ul>
+  </section>
+</div>

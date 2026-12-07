@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, injec
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationSkipped, Router, RouterOutlet, type ActivatedRouteSnapshot } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { breadcrumbsFor, type NavigationId } from '../../core/navigation/navigation';
+import { breadcrumbsFor, navigation, type NavigationId } from '../../core/navigation/navigation';
+import { PermissionService } from '../../core/permissions/permission.service';
+import { listParams, parseOrdersQuery } from '../../features/commandes/order-view';
 import { LayoutService } from '../../core/services/layout.service';
 import { Modal } from '../../shared/components/ui/overlays/modal';
 import { Toasts } from '../../shared/components/ui/overlays/toast';
@@ -45,6 +47,7 @@ function lastRoute(root: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
 export class DashboardLayout {
   protected readonly layout = inject(LayoutService);
   private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionService);
   private readonly drawer = viewChild.required(Modal);
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
   private readonly route = toSignal(
@@ -53,7 +56,14 @@ export class DashboardLayout {
   );
 
   protected readonly title = computed(() => this.route().title ?? 'Livraison');
-  protected readonly breadcrumbs = computed(() => breadcrumbsFor(this.title(), this.route().data['section'] as NavigationId | undefined));
+  protected readonly breadcrumbs = computed(() => {
+    const route = this.route();
+    const section = route.data['section'] as NavigationId | undefined;
+    const crumbs = breadcrumbsFor(this.title(), section);
+    if (section !== 'orders') return crumbs;
+    const context = listParams(parseOrdersQuery(route.queryParamMap, this.permissions.can('finance.read')));
+    return crumbs.map(crumb => crumb.path === navigation.orders.path ? { ...crumb, queryParams: context } : crumb);
+  });
   protected readonly drawerOpen = signal(false);
 
   constructor() {

@@ -26,7 +26,12 @@ public class CommandeResponse {
     private Double distance;
     private String zone;
     private Double prix;
+    private LocalDateTime dateCreation;
     private LocalDateTime datePrevue;
+    private LocalDateTime dateAssignation;
+    private LocalDateTime datePriseEnCharge;
+    private LocalDateTime dateDebutTransit;
+    private LocalDateTime dateLivraisonEffective;
     private StatutCommande statut;
     private Long livreurId;
     private String nomLivreur;

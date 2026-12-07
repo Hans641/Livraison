@@ -6,22 +6,29 @@ import com.example.livraison.dto.request.IncidentRequest;
 import com.example.livraison.dto.request.PreuveLivraisonRequest;
 import com.example.livraison.dto.request.UpdateCommandeRequest;
 import com.example.livraison.dto.response.CommandeResponse;
+import com.example.livraison.dto.response.OrderSummary;
 import com.example.livraison.dto.response.IncidentResponse;
 import com.example.livraison.dto.response.PreuveLivraisonResponse;
 import com.example.livraison.entity.enums.StatutCommande;
+import com.example.livraison.entity.enums.PrioriteCommande;
 import com.example.livraison.exception.InvalidOperationException;
 import com.example.livraison.security.AccessPolicy;
 import com.example.livraison.service.CommandeService;
 import com.example.livraison.service.IncidentService;
+import com.example.livraison.service.OrderQueryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -39,6 +46,7 @@ public class CommandeRestController {
 
     private final CommandeService commandeService;
     private final IncidentService incidentService;
+    private final OrderQueryService orderQueries;
 
     @PostMapping
     public ResponseEntity<CommandeResponse> creer(@Valid @RequestBody CreateCommandeRequest req) {
@@ -49,12 +57,28 @@ public class CommandeRestController {
     public Page<CommandeResponse> lister(
             @RequestParam(required = false) StatutCommande status,
             @RequestParam(required = false) String zone,
-            @PageableDefault(size = 10) Pageable pageable) {
-        if (!AccessPolicy.canReadFinancials() && pageable.getSort().stream()
-                .anyMatch(order -> !OPERATIONAL_SORT_FIELDS.contains(order.getProperty()))) {
+            @RequestParam(required = false) String reference,
+            @RequestParam(required = false) PrioriteCommande priority,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate plannedFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate plannedTo,
+            @PageableDefault(size = 10, sort = {"datePrevue", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
+        boolean financials = AccessPolicy.canReadFinancials();
+        if (pageable.getPageSize() > 100 || pageable.getPageNumber() > 100_000) {
+            throw new InvalidOperationException("La pagination dépasse les limites autorisées.");
+        }
+        Sort sort = pageable.getSort();
+        if (sort.stream().anyMatch(order -> !OPERATIONAL_SORT_FIELDS.contains(order.getProperty())
+                && !(financials && order.getProperty().equals("prix")))) {
             throw new InvalidOperationException("Ce critère de tri n’est pas disponible.");
         }
-        return commandeService.lister(status, zone, pageable);
+        if (sort.getOrderFor("id") == null) sort = sort.and(Sort.by(Sort.Direction.DESC, "id"));
+        var stablePage = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+        return orderQueries.list(status, zone, reference, priority, plannedFrom, plannedTo, stablePage);
+    }
+
+    @GetMapping("/summary")
+    public OrderSummary summary() {
+        return orderQueries.summary();
     }
 
     @GetMapping("/{id}")

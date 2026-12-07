@@ -12,7 +12,7 @@ import type { Breadcrumb } from '../../../core/navigation/navigation';
         @for (crumb of items(); track $index) {
           <li>
             @if (!$first) { <lucide-icon [img]="separator" [size]="13" aria-hidden="true" /> }
-            @if (crumb.path) { <a [routerLink]="crumb.path">{{ crumb.label }}</a> }
+            @if (crumb.path) { <a [routerLink]="crumb.path" [queryParams]="crumb.queryParams">{{ crumb.label }}</a> }
             @else { <span aria-current="page">{{ crumb.label }}</span> }
           </li>
         }

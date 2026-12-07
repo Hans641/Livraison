@@ -1,0 +1,75 @@
+<div class="order-detail">
+  <a class="order-back ui-secondary" routerLink="/commandes" [queryParams]="back()">
+    <lucide-icon [img]="arrow" [size]="16" aria-hidden="true" /> Retour aux commandes
+  </a>
+
+  @let result = state();
+  @if (result.loading) {
+    <app-page-heading title="Détail de la commande" />
+    <section class="surface p-5"><ui-skeleton kind="form" label="Chargement de la commande" /></section>
+  } @else if (result.error; as error) {
+    <app-page-heading title="Détail de la commande" />
+    <section class="surface">
+      <ui-error-state
+        [title]="error.status === 404 ? 'Commande introuvable' : error.status === 403 ? 'Accès refusé' : 'Chargement impossible'"
+        [message]="error.status === 404 ? 'Cette commande est indisponible.' : error.message"
+        [retryable]="error.status !== 404 && error.status !== 403" (retry)="refresh()" />
+    </section>
+  } @else if (result.data; as order) {
+    <app-page-heading [title]="order.numero" description="Informations et avancement de la commande.">
+      <app-order-actions page-actions [order]="order" (changed)="refresh()" />
+    </app-page-heading>
+
+    <div class="order-sections">
+      <section class="surface order-section" aria-labelledby="order-general">
+        <h2 id="order-general" class="ui-section-title">Informations générales</h2>
+        <dl>
+          <div><dt>Statut</dt><dd class="ui-cluster">
+            <app-order-status [status]="order.statut" />
+            @if (order.enRetard) { <ui-status-badge label="En retard" tone="warning" /> }
+          </dd></div>
+          <div><dt>Priorité</dt><dd>{{ priorities[order.priorite] }}</dd></div>
+          <div><dt>Créée le</dt><dd>{{ formatDate(order.dateCreation, true) }}</dd></div>
+          <div><dt>Poids et volume</dt><dd>{{ order.poids }} kg · {{ order.volume }} m³</dd></div>
+        </dl>
+      </section>
+
+      <section class="surface order-section" aria-labelledby="order-delivery">
+        <h2 id="order-delivery" class="ui-section-title">Livraison</h2>
+        <dl>
+          <div><dt>Adresse d’enlèvement</dt><dd>{{ order.adresseEnlevement }}</dd></div>
+          <div><dt>Destination</dt><dd>{{ order.adresseLivraison }}</dd></div>
+          <div><dt>Zone</dt><dd>{{ order.zone }}</dd></div>
+          <div><dt>Prévue le</dt><dd>{{ formatDate(order.datePrevue, true) }}</dd></div>
+          <div><dt>Distance</dt><dd>{{ order.distance }} km</dd></div>
+        </dl>
+      </section>
+
+      <section class="surface order-section" aria-labelledby="order-contacts">
+        <h2 id="order-contacts" class="ui-section-title">Client et livreur</h2>
+        <dl>
+          <div><dt>Client</dt><dd>{{ order.nomClient }}</dd></div>
+          <div><dt>Livreur associé</dt><dd>{{ order.nomLivreur ?? 'Non attribué' }}</dd></div>
+        </dl>
+      </section>
+
+      @if (financials()) {
+        <section class="surface order-section" aria-labelledby="order-billing">
+          <h2 id="order-billing" class="ui-section-title">Montant</h2>
+          <p class="ui-numeric order-amount">{{ amount(order.prix) }}</p>
+        </section>
+      }
+
+      @if (events().length) {
+        <section class="surface order-section" aria-labelledby="order-events">
+          <h2 id="order-events" class="ui-section-title">Jalons enregistrés</h2>
+          <ol class="order-events">
+            @for (event of events(); track event.label) {
+              <li><span>{{ event.label }}</span><span class="ui-secondary">{{ formatDate(event.date, true) }}</span></li>
+            }
+          </ol>
+        </section>
+      }
+    </div>
+  }
+</div>

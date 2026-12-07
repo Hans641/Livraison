@@ -1,0 +1,16 @@
+.orders-page { display: grid; min-width: 0; gap: var(--space-5); }
+.orders-results { min-width: 0; --ui-table-min-width: 52rem; }
+.orders-results ui-data-table { display: block; min-width: 0; }
+.orders-toolbar { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.orders-footer { padding: var(--space-3) var(--space-4); }
+.orders-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.orders-search { display: block; width: 17rem; max-width: 100%; }
+.orders-counter {
+  display: inline-grid; place-items: center; min-width: 1.25rem; min-height: 1.25rem;
+  border-radius: var(--radius-sm); background: var(--color-primary-light);
+  color: var(--color-primary-ink); font-variant-numeric: tabular-nums;
+}
+.orders-reference { color: var(--color-text-primary); font-weight: 600; white-space: nowrap; }
+.orders-reference:hover { color: var(--color-primary-ink); text-decoration: underline; }
+.orders-destination { display: block; max-width: 15rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.orders-zone { display: block; }

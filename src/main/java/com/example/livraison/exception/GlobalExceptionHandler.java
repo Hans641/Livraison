@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -46,6 +47,11 @@ public class GlobalExceptionHandler {
                 .map(fe -> fe.getField() + " : " + fe.getDefaultMessage())
                 .toList();
         return build(HttpStatus.BAD_REQUEST, "Donnees invalides", req, details);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidParameter(HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "Un paramètre de la requête est invalide.", req, null);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

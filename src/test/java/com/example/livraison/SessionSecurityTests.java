@@ -68,7 +68,7 @@ class SessionSecurityTests {
 
     @Test
     void apiAnonymeEtInterfaceHistoriqueRestentProtegees() throws Exception {
-        for (String path : new String[]{"/api/auth/me", "/api/orders", "/api/orders/1/tracking", "/api/clients/1",
+        for (String path : new String[]{"/api/auth/me", "/api/orders/summary", "/api/orders", "/api/orders/1/tracking", "/api/clients/1",
                 "/api/deliverers/1", "/api/incidents", "/api/statistics/revenue"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_REQUIRED"));
         }
@@ -138,7 +138,7 @@ class SessionSecurityTests {
     void userNePeutPasEnumererDesRessourcesSansProprieteVerifiee() throws Exception {
         var session = login(Role.USER);
         long id = sampleOrder().getId();
-        for (String path : new String[]{"/api/orders", "/api/orders/" + id, "/api/orders/" + id + "/tracking",
+        for (String path : new String[]{"/api/orders", "/api/orders/summary", "/api/orders/" + id, "/api/orders/" + id + "/tracking",
                 "/api/orders/999999", "/api/clients/1", "/api/deliverers/1", "/api/incidents", "/api/statistics/revenue"}) {
             mvc.perform(get(path).session(session)).andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
@@ -193,6 +193,58 @@ class SessionSecurityTests {
         mvc.perform(delete("/api/clients/" + unreferenced.getId()).session(session).cookie(token)
                         .header("X-XSRF-TOKEN", token.getValue()))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void commandesCombineRechercheGlobaleFiltresTriEtPagination() throws Exception {
+        var session = login(Role.OPERATOR);
+        var first = orderForQuery("REF-CIBLE-01", StatutCommande.CREEE, PrioriteCommande.URGENTE, 12);
+        var second = orderForQuery("REF-CIBLE-02", StatutCommande.CREEE, PrioriteCommande.URGENTE, 12);
+        orderForQuery("REF-CIBLE-03", StatutCommande.LIVREE, PrioriteCommande.URGENTE, 12);
+        orderForQuery("REF-CIBLE-04", StatutCommande.CREEE, PrioriteCommande.NORMALE, 12);
+        orderForQuery("REF-CIBLE-05", StatutCommande.CREEE, PrioriteCommande.URGENTE, 13);
+        orderForQuery("REF-AUTRE-01", StatutCommande.CREEE, PrioriteCommande.URGENTE, 12);
+
+        for (int page = 0; page < 2; page++) {
+            mvc.perform(get("/api/orders").session(session).param("reference", "cible")
+                            .param("status", "CREEE").param("priority", "URGENTE")
+                            .param("plannedFrom", "2026-12-12").param("plannedTo", "2026-12-12")
+                            .param("sort", "numero,asc").param("size", "1").param("page", String.valueOf(page)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                    .andExpect(jsonPath("$.content[0].numero").value(page == 0 ? first.getNumero() : second.getNumero()))
+                    .andExpect(jsonPath("$.content[0].dateCreation").exists())
+                    .andExpect(jsonPath("$.content[0].prix").doesNotExist());
+        }
+
+        mvc.perform(get("/api/orders").session(session).param("plannedFrom", "2026-12-13")
+                        .param("plannedTo", "2026-12-12")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/orders").session(session).param("priority", "INCONNUE")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/orders").session(session).param("sort", "client.password,asc")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/orders").session(session).param("reference", "REF%")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void syntheseCompteTouteLaPopulationSansMontant() throws Exception {
+        var session = login(Role.OPERATOR);
+        orderForQuery("REF-CREEE", StatutCommande.CREEE, PrioriteCommande.NORMALE, 12);
+        orderForQuery("REF-ASSIGNEE", StatutCommande.ASSIGNEE, PrioriteCommande.NORMALE, 12);
+        orderForQuery("REF-PRISE", StatutCommande.PRISE_EN_CHARGE, PrioriteCommande.NORMALE, 12);
+        orderForQuery("REF-TRANSIT", StatutCommande.EN_TRANSIT, PrioriteCommande.NORMALE, 12);
+        orderForQuery("REF-LIVREE", StatutCommande.LIVREE, PrioriteCommande.NORMALE, 12);
+        orderForQuery("REF-ANNULEE", StatutCommande.ANNULEE, PrioriteCommande.NORMALE, 12);
+        mvc.perform(get("/api/orders/summary").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(6)).andExpect(jsonPath("$.pending").value(1))
+                .andExpect(jsonPath("$.inProgress").value(3)).andExpect(jsonPath("$.delivered").value(1))
+                .andExpect(jsonPath("$.prix").doesNotExist());
+    }
+
+    private Commande orderForQuery(String reference, StatutCommande status, PrioriteCommande priority, int day) {
+        var order = sampleOrder();
+        order.setNumero(reference);
+        order.setStatut(status);
+        order.setPriorite(priority);
+        order.setDatePrevue(LocalDateTime.of(2026, 12, day, 23, 59, 59));
+        return orders.saveAndFlush(order);
     }
 
     private Utilisateur account(Role role) {

@@ -29,6 +29,11 @@ export interface Order extends CreateOrderRequest {
   numero: string;
   nomClient: string;
   prix: number | null;
+  dateCreation: string | null;
+  dateAssignation: string | null;
+  datePriseEnCharge: string | null;
+  dateDebutTransit: string | null;
+  dateLivraisonEffective: string | null;
   statut: OrderStatus;
   livreurId: number | null;
   nomLivreur: string | null;
@@ -105,6 +110,22 @@ export interface AuthenticatedUser {
   id: number;
   username: string;
   role: Role;
+}
+
+export interface OrderSummary {
+  total: number;
+  pending: number;
+  inProgress: number;
+  delivered: number;
+}
+
+export interface OrderListRequest extends PageQuery {
+  reference?: string;
+  status?: OrderStatus;
+  zone?: string;
+  priority?: OrderPriority;
+  plannedFrom?: string;
+  plannedTo?: string;
 }
 
 export interface PageQuery {

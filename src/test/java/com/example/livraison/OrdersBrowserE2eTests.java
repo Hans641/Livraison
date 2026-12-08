@@ -86,6 +86,15 @@ class OrdersBrowserE2eTests {
         runBrowser("scripts/dashboard.browser.mjs", password);
         runBrowser("scripts/analytics.browser.mjs", password);
         runBrowser("scripts/responsive.browser.mjs", password);
+        var client = clients.findAll().getFirst();
+        for (String reference : new String[]{"RETOUR-LISTE", "RETOUR-DETAIL"}) {
+            orders.save(Commande.builder().numero(reference).client(client)
+                    .adresseEnlevement("Dépôt test").adresseLivraison("Relais test").zone("Secteur test")
+                    .poids(1.0).volume(1.0).distance(2.0).prix(1500.0)
+                    .priorite(PrioriteCommande.NORMALE).statut(StatutCommande.RETOURNEE)
+                    .dateCreation(LocalDateTime.now()).datePrevue(LocalDateTime.now().plusDays(1)).build());
+        }
+        runBrowser("scripts/returned-orders.browser.mjs", password);
     }
 
     private void runBrowser(String script, String password) throws Exception {

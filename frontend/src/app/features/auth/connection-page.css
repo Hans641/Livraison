@@ -1,4 +1,4 @@
-.login-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; }
+.login-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; box-shadow: var(--shadow-md); }
 .login-form { display: grid; gap: var(--space-5); padding: clamp(1.5rem, 4vw, 3rem); }
 .login-brand, .login-route-title { display: flex; gap: var(--space-2); align-items: center; font-size: var(--type-subheading); font-weight: 600; }
 .login-mark, .login-step-icon {
@@ -11,7 +11,7 @@
 .login-route {
   display: grid; align-content: center; gap: var(--space-5);
   border-inline-start: 1px solid var(--color-border); padding: clamp(1.25rem, 3.5vw, 2.5rem);
-  background: var(--color-sidebar);
+  background: color-mix(in srgb, var(--color-primary-light) 44%, var(--color-sidebar));
 }
 .login-route ol {
   position: relative; display: grid; gap: var(--space-3);
@@ -31,5 +31,6 @@
 
 @media (width < 700px) {
   .login-card { grid-template-columns: minmax(0, 1fr); }
+  .login-form { padding: var(--space-5); }
   .login-route { display: none; }
 }

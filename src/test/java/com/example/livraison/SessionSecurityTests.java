@@ -71,6 +71,30 @@ class SessionSecurityTests {
     }
 
     @Test
+    void apiAndLegacyShareLoginQuotaWhileCsrfRemainsRequired() throws Exception {
+        var token = csrf();
+        String username = UUID.randomUUID().toString();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            mvc.perform(post("/api/auth/login").with(request -> {
+                        request.setRemoteAddr("192.0.2.10");
+                        return request;
+                    }).cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .formField("username", username).formField("password", password))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/login").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                        .formField("username", username.toUpperCase(java.util.Locale.ROOT)).formField("password", password))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        mvc.perform(post("/api/auth/login").cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("username", username).formField("password", password))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("LOGIN_THROTTLED"));
+        mvc.perform(post("/api/auth/login").formField("username", username))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void apiAnonymeEtInterfaceHistoriqueRestentProtegees() throws Exception {
         for (String path : new String[]{"/api/auth/me", "/api/orders/summary", "/api/orders", "/api/orders/1/tracking", "/api/clients/1",
                 "/api/deliverers/1", "/api/incidents", "/api/statistics/revenue"}) {
@@ -303,7 +327,7 @@ class SessionSecurityTests {
     }
 
     @Test
-    void suiviFiltreLesCandidatsEtConserveLesDeuxReglesDAttribution() throws Exception {
+    void suiviAligneLesDeuxModesDAttributionEtPreserveLeClassement() throws Exception {
         var order = orderForQuery("SUIVI-MANUEL", StatutCommande.CREEE, PrioriteCommande.URGENTE, 20);
         var collision = deliverer("Conflit horaire", "Test", 10, StatutLivreur.DISPONIBLE);
         var reserved = orderForQuery("SUIVI-DEJA", StatutCommande.ASSIGNEE, PrioriteCommande.NORMALE, 20);
@@ -337,17 +361,48 @@ class SessionSecurityTests {
                 .andExpect(jsonPath("$.nomLivreur").value("Ailleurs"));
         mvc.perform(get(path + "/assignment-candidates").session(operator)).andExpect(status().isBadRequest());
 
+        mvc.perform(post(path + "/assign").session(operator).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
+                .andExpect(status().isBadRequest());
+        assertEquals(manual.getId(), orders.findById(order.getId()).orElseThrow().getLivreur().getId());
+
         var automatic = orderForQuery("SUIVI-AUTO", StatutCommande.CREEE, PrioriteCommande.NORMALE, 20);
         deliverer("Autre zone", "Est", 10, StatutLivreur.DISPONIBLE);
+        var sameZone = deliverer("Zone identique", "Test", 10, StatutLivreur.DISPONIBLE);
+        var otherTime = orderForQuery("SUIVI-AUTRE-HORAIRE", StatutCommande.EN_TRANSIT, PrioriteCommande.NORMALE, 21);
+        otherTime.setLivreur(sameZone);
+        orders.saveAndFlush(otherTime);
         String autoPath = "/api/orders/" + automatic.getId();
+        mvc.perform(get(autoPath + "/assignment-candidates").session(operator))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2));
         mvc.perform(post(autoPath + "/assign").session(operator).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.nomLivreur").value("Conflit horaire"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nomLivreur").value("Zone identique"));
+        assertEquals(collision.getId(), orders.findById(reserved.getId()).orElseThrow().getLivreur().getId());
+        assertEquals(StatutLivreur.DISPONIBLE, deliverers.findById(collision.getId()).orElseThrow().getStatut());
         var tooHeavy = orderForQuery("SUIVI-IMPOSSIBLE", StatutCommande.CREEE, PrioriteCommande.NORMALE, 21);
         tooHeavy.setPoids(1000.0);
         orders.saveAndFlush(tooHeavy);
         mvc.perform(post("/api/orders/" + tooHeavy.getId() + "/assign").session(operator)
                         .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
                 .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void conflitHoraireSeulNeReserveAucunLivreur() throws Exception {
+        var session = login(Role.OPERATOR);
+        var token = csrf();
+        var courier = deliverer("Livreur déjà engagé", "Test", 10, StatutLivreur.DISPONIBLE);
+        var reserved = orderForQuery("CONFLIT-ACTIF", StatutCommande.PRISE_EN_CHARGE, PrioriteCommande.NORMALE, 20);
+        reserved.setLivreur(courier);
+        orders.saveAndFlush(reserved);
+        var order = orderForQuery("CONFLIT-NOUVEAU", StatutCommande.CREEE, PrioriteCommande.NORMALE, 20);
+        String path = "/api/orders/" + order.getId();
+        mvc.perform(get(path + "/assignment-candidates").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(post(path + "/assign").session(session).cookie(token).header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isUnprocessableContent());
+        assertEquals(StatutCommande.CREEE, orders.findById(order.getId()).orElseThrow().getStatut());
+        assertNull(orders.findById(order.getId()).orElseThrow().getLivreur());
+        assertEquals(StatutLivreur.DISPONIBLE, deliverers.findById(courier.getId()).orElseThrow().getStatut());
     }
 
     @Test
@@ -703,6 +758,52 @@ class SessionSecurityTests {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Le prix calculé dépasse le montant représentable."));
+    }
+
+    @Test
+    void annulationRetourneeRespecteLesPermissionsEtConserveLesAssociations() throws Exception {
+        var manager = login(Role.MANAGER);
+        var reader = login(Role.USER);
+        var operator = login(Role.OPERATOR);
+        var token = csrf();
+        var order = sampleOrder();
+        var courier = deliverer("Livreur du retour", "Test", 20, StatutLivreur.EN_LIVRAISON);
+        var active = sampleOrder();
+        active.setStatut(StatutCommande.ASSIGNEE);
+        active.setLivreur(courier);
+        orders.saveAndFlush(active);
+        var pickedUpAt = LocalDateTime.now().minusDays(1).withNano(0);
+        order.setStatut(StatutCommande.RETOURNEE);
+        order.setLivreur(courier);
+        order.setDatePriseEnCharge(pickedUpAt);
+        orders.saveAndFlush(order);
+        String path = "/api/orders/" + order.getId();
+        String performance = "/api/deliverers/" + courier.getId() + "/performance";
+
+        mvc.perform(get(performance).session(manager)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.byStatus.RETOURNEE").value(1));
+        mvc.perform(post(path + "/cancel").cookie(token).header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(path + "/cancel").session(reader).cookie(token).header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path + "/cancel").session(operator)).andExpect(status().isForbidden());
+        assertEquals(StatutCommande.RETOURNEE, orders.findById(order.getId()).orElseThrow().getStatut());
+
+        mvc.perform(post(path + "/cancel").session(operator).cookie(token).header("X-XSRF-TOKEN", token.getValue()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("ANNULEE"))
+                .andExpect(jsonPath("$.prix").doesNotExist());
+        mvc.perform(get("/api/clients/" + order.getClient().getId() + "/orders").session(manager))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].statut").value("ANNULEE"));
+        mvc.perform(get(performance).session(manager)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.byStatus.RETOURNEE").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.byStatus.ANNULEE").value(1))
+                .andExpect(jsonPath("$.byStatus.ASSIGNEE").value(1));
+        var saved = orders.findById(order.getId()).orElseThrow();
+        assertEquals(courier.getId(), saved.getLivreur().getId());
+        assertEquals(pickedUpAt, saved.getDatePriseEnCharge());
+        assertEquals(123456.0, saved.getPrix());
+        assertEquals(StatutCommande.ASSIGNEE, orders.findById(active.getId()).orElseThrow().getStatut());
+        assertEquals(StatutLivreur.EN_LIVRAISON, deliverers.findById(courier.getId()).orElseThrow().getStatut());
     }
 
     private Livreur deliverer(String name, String zone, double capacity, StatutLivreur state) {

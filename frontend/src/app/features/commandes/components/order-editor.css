@@ -1,10 +1,12 @@
 .editor { display: grid; gap: var(--space-4); align-items: start; }
 .fields, fieldset, .field-grid { min-width: 0; }
 fieldset { margin: 0; padding: 0; border: 0; }
-.editor-card { padding: var(--space-5); }
+.editor-card { padding: clamp(var(--space-3), 2vw, var(--space-5)); }
+fieldset > legend { margin-block-end: var(--space-2); }
 .field-grid { display: grid; gap: var(--space-4); }
 .field-grid > * { min-width: 0; }
-.editor-actions { justify-content: flex-end; }
+.editor-actions { justify-content: flex-end; padding-block-start: var(--space-2); }
+@media (max-width: 420px) { .editor-actions > * { flex: 1 1 auto; } }
 @media (min-width: 700px) {
   .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

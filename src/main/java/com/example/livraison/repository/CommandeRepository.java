@@ -129,7 +129,7 @@ public interface CommandeRepository extends JpaRepository<Commande, Long>, JpaSp
 
     List<Commande> findByStatutAndDatePrevueBefore(StatutCommande statut, LocalDateTime dateLimite);
 
-    List<Commande> findByLivreurIdAndStatutIn(Long livreurId, List<StatutCommande> statuts);
+    boolean existsByLivreurIdAndStatutInAndDatePrevue(Long livreurId, List<StatutCommande> statuts, LocalDateTime datePrevue);
 
     long countByLivreurIdAndStatutIn(Long livreurId, List<StatutCommande> statuts);
 

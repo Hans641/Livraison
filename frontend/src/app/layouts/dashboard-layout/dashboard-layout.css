@@ -63,7 +63,7 @@
 .shell-sidebar-link:hover { background: var(--color-hover); color: var(--color-text-primary); }
 .shell-sidebar-link:focus-visible { outline-offset: -2px; }
 .shell-sidebar-link.shell-link-active {
-  border-color: var(--color-border); background: var(--color-surface);
+  border-color: var(--color-section-rule); background: var(--color-primary-light);
   color: var(--color-text-primary); font-weight: 600; box-shadow: var(--shadow-xs);
 }
 .shell-link-active lucide-icon { color: var(--color-primary-ink); }
@@ -81,7 +81,8 @@
 .shell-sidebar-footer app-user-menu, .shell-sidebar-footer ui-dropdown-menu { display: block; }
 .shell-sidebar-footer button.shell-account-trigger {
   display: flex; width: 100%; min-height: var(--height-touch); justify-content: start;
-  padding: var(--space-1); gap: var(--space-2);
+  padding: var(--space-1); gap: var(--space-2); border: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 .shell-sidebar-compact button.shell-account-trigger { justify-content: center; }
 .shell-avatar {
@@ -111,7 +112,7 @@
 }
 .shell-content:focus-visible { outline-offset: -2px; }
 .shell-mobile-open .shell-content { overflow: hidden; }
-.shell-breadcrumbs { margin-block-end: var(--space-4); font-size: var(--type-table); color: var(--color-text-secondary); }
+.shell-breadcrumbs { margin-block-end: var(--space-3); font-size: var(--type-table); color: var(--color-text-secondary); }
 .shell-breadcrumbs ol, .shell-breadcrumbs li { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: var(--space-1); }
 .shell-breadcrumbs a { border-radius: var(--radius-xs); }
 .shell-breadcrumbs a:hover { text-decoration: underline; text-underline-offset: 3px; color: var(--color-primary-ink); }

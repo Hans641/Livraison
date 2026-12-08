@@ -62,6 +62,12 @@ try {
   await drawn(page);
   const main = page.getByRole('main');
   const period = main.getByLabel('Période d’activité');
+  await main.getByRole('heading', { name: 'Sur la période', exact: true }).waitFor();
+  await main.getByRole('heading', { name: 'Situation actuelle', exact: true }).waitFor();
+  const activityHeading = await main.getByRole('heading', { name: 'Sur la période', exact: true }).boundingBox();
+  const operationsHeading = await main.getByRole('heading', { name: 'Situation actuelle', exact: true }).boundingBox();
+  assert.ok(activityHeading && operationsHeading && Math.abs(activityHeading.y - operationsHeading.y) <= 1,
+    'Sur desktop, les en-têtes des deux groupes KPI sont alignés.');
   const recent = main.getByRole('table', { name: 'Commandes récentes' });
   await recent.getByRole('link').first().waitFor();
   await main.getByRole('heading', { name: 'Montants des commandes' }).waitFor();

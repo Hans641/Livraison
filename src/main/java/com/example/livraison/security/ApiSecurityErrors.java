@@ -9,6 +9,7 @@ public enum ApiSecurityErrors {
     LOGIN_FORM_REQUIRED(400, "Envoyez les identifiants dans un formulaire URL-encodé."),
     SESSION_REQUIRED(401, "Une connexion est nécessaire."),
     INVALID_CREDENTIALS(401, "Identifiant ou mot de passe incorrect."),
+    LOGIN_THROTTLED(429, "Trop de tentatives de connexion. Réessayez dans quelques instants."),
     AUTH_UNAVAILABLE(503, "Le service d’authentification est momentanément indisponible."),
     ACCESS_DENIED(403, "Vous n’avez pas accès à cette action."),
     CSRF_REJECTED(403, "La vérification de sécurité a échoué. Réessayez après actualisation.");

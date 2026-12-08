@@ -2,7 +2,7 @@
 .analytics-panel { min-width: 0; padding: var(--space-4); }
 .analytics-tabs, .analytics-filters, .analytics-heading { display: flex; align-items: end; flex-wrap: wrap; gap: var(--space-3); }
 .analytics-tabs { padding: var(--space-2); }
-.analytics-tabs button[aria-pressed="true"] { color: var(--color-primary-ink); background: var(--color-muted); }
+.analytics-tabs button[aria-pressed="true"] { color: var(--color-primary-ink); background: var(--color-primary-light); box-shadow: inset 0 -2px var(--color-primary-ink); }
 .analytics-heading { justify-content: space-between; }
 .analytics-filters ui-form-field { flex: 1 1 10rem; min-width: 0; }
 .analytics-filters p { flex-basis: 100%; }
@@ -17,3 +17,5 @@ thead { background: var(--color-muted); }
 td { text-align: end; }
 .analytics-heat th { white-space: nowrap; }
 a { color: var(--color-primary-ink); text-decoration: underline; }
+
+.analytics-scroll th { white-space: normal; }

@@ -2,20 +2,25 @@
 .dashboard-pad { padding: var(--space-4); min-width: 0; overflow-wrap: anywhere; }
 .dashboard-filters { align-items: end; }
 .dashboard-kpis, .dashboard-charts, .dashboard-support, .dashboard-operations { display: grid; gap: var(--space-4); min-width: 0; }
-.dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dashboard-kpi-group, .dashboard-kpi-pair { display: grid; gap: var(--space-2); min-width: 0; }
+.dashboard-kpi-group { grid-template-rows: auto 1fr; }
+.dashboard-kpi-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.dashboard-kpi-heading { color: var(--color-text-primary); font-weight: 650; display: flex; align-items: center; gap: var(--space-2); }
+.dashboard-kpi-heading::after { content: ""; flex: 1; border-block-end: 1px solid var(--color-border); }
+.dashboard-kpis > :first-child .dashboard-kpi-heading::after { border-color: var(--color-section-rule); }
 .dashboard-panel-heading { display: flex; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); }
 .dashboard-link { color: var(--color-primary-ink); font-weight: 600; }
 .dashboard-link:hover { text-decoration: underline; }
 .dashboard-mini { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
 .dashboard-mini dt { color: var(--color-text-secondary); font-size: var(--type-caption); }
 .dashboard-mini dd { font-weight: 650; font-variant-numeric: tabular-nums; }
-.dashboard-warning { color: var(--color-warning); }
+.dashboard-warning { color: var(--color-warning); font-weight: 600; }
 .dashboard-table { min-width: 0; --ui-table-min-width: 40rem; --ui-table-header-wrap: normal; }
 .dashboard-issues li { padding: var(--space-2) 0; }
 .dashboard-issues li + li { border-top: 1px solid var(--color-border); }
 @media (min-width: 760px) { .dashboard-support { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1100px) {
-  .dashboard-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-charts, .dashboard-operations { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  .dashboard-support { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .dashboard-support { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 }

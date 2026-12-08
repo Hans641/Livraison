@@ -37,8 +37,8 @@
 .ui-button:disabled { opacity: .55; cursor: not-allowed; }
 
 .ui-field { display: grid; gap: var(--space-1); min-width: 0; align-content: start; }
-.ui-field label { font-size: var(--type-table); font-weight: 600; }
-.ui-field-error { color: var(--color-danger); font-size: var(--type-caption); }
+.ui-field label { font-size: var(--type-table); font-weight: 650; line-height: 1.35; }
+.ui-field-error { color: var(--color-danger); font-size: var(--type-table); overflow-wrap: anywhere; }
 .ui-field-control { min-width: 0; }
 .ui-control:not([type="checkbox"], [type="radio"]) {
   width: 100%;
@@ -132,7 +132,9 @@ textarea.ui-control { min-height: 5.5rem; resize: vertical; }
 .ui-table th { overflow-wrap: var(--ui-table-header-wrap, anywhere); height: var(--height-table-row); background: var(--color-sidebar); color: var(--color-text-secondary); font-weight: 600; }
 .ui-table-sticky th { position: sticky; z-index: var(--z-sticky); top: 0; }
 .ui-table td { border-top: 1px solid var(--color-border-light); height: var(--height-table-row); }
-.ui-table tbody tr:hover { background: var(--color-hover); }
+@media (hover: hover) { .ui-table tbody tr:hover { background: var(--color-hover); } }
+.ui-table th[aria-sort] { background: var(--color-primary-light); color: var(--color-primary-ink); }
+.ui-sort:focus-visible { border-radius: var(--radius-xs); outline-offset: 2px; }
 .ui-table tbody tr.ui-table-selected { background: var(--color-primary-light); }
 .ui-table :is(th, td).ui-table-number { text-align: end; font-variant-numeric: tabular-nums; }
 .ui-table-check { width: 2.75rem; }
@@ -158,6 +160,7 @@ textarea.ui-control { min-height: 5.5rem; resize: vertical; }
 .ui-menu button:hover:not([aria-disabled="true"]), .ui-menu button:focus { background: var(--color-hover); }
 .ui-menu button[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .ui-menu-danger { color: var(--color-danger); }
+.ui-menu button.ui-menu-danger:is(:hover, :focus-visible):not([aria-disabled="true"]) { background: var(--color-danger-bg); }
 
 .ui-overlay-backdrop { background: var(--color-scrim); }
 .ui-dialog {
@@ -226,7 +229,7 @@ textarea.ui-control { min-height: 5.5rem; resize: vertical; }
 /* Shared page and control layout across the authenticated workspace. */
 .ui-page-heading {
   display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
-  gap: var(--space-3); overflow-wrap: anywhere;
+  gap: var(--space-3); overflow-wrap: anywhere; padding-block-end: var(--space-3); border-block-end: 1px solid var(--color-border);
 }
 .ui-page-heading > * { min-inline-size: 0; max-inline-size: 100%; }
 .ui-button { position: relative; max-inline-size: 100%; overflow-wrap: anywhere; }

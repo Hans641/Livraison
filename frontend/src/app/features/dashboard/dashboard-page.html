@@ -26,16 +26,26 @@
     @let stats = activity()?.data;
     @let live = pulse()?.data;
     <section class="dashboard-kpis" aria-label="Indicateurs clés">
-      <ui-stat-card label="Commandes créées" [icon]="icons.created" [loading]="activity()?.loading ?? true"
-        [value]="stats?.current?.created ?? null" [trend]="stats ? compare(stats.current.created, stats.previous.created) : undefined"
-        [description]="stats?.previous?.created ? 'Par rapport à la période précédente' : 'Période sélectionnée'" />
-      <ui-stat-card label="Livraisons terminées" [icon]="icons.delivered" [loading]="activity()?.loading ?? true"
-        [value]="stats?.current?.delivered ?? null" [trend]="stats ? compare(stats.current.delivered, stats.previous.delivered) : undefined"
-        [description]="stats?.previous?.delivered ? 'Par rapport à la période précédente' : 'Date réelle de livraison'" />
-      <ui-stat-card label="En attente d’attribution" [icon]="icons.pending" [loading]="pulse()?.loading ?? true"
-        [value]="live?.pending ?? null" description="Situation actuelle" />
-      <ui-stat-card label="Incidents ouverts" [icon]="icons.incidents" [loading]="pulse()?.loading ?? true"
-        [value]="live?.openIncidents ?? null" description="Situation actuelle" />
+      <div class="dashboard-kpi-group">
+        <h2 class="ui-caption dashboard-kpi-heading">Sur la période</h2>
+        <div class="dashboard-kpi-pair">
+          <ui-stat-card label="Commandes créées" [icon]="icons.created" [loading]="activity()?.loading ?? true"
+            [value]="stats?.current?.created ?? null" [trend]="stats ? compare(stats.current.created, stats.previous.created) : undefined"
+            [description]="stats?.previous?.created ? 'Par rapport à la période précédente' : 'Période sélectionnée'" />
+          <ui-stat-card label="Livraisons terminées" [icon]="icons.delivered" [loading]="activity()?.loading ?? true"
+            [value]="stats?.current?.delivered ?? null" [trend]="stats ? compare(stats.current.delivered, stats.previous.delivered) : undefined"
+            [description]="stats?.previous?.delivered ? 'Par rapport à la période précédente' : 'Date réelle de livraison'" />
+        </div>
+      </div>
+      <div class="dashboard-kpi-group">
+        <h2 class="ui-caption dashboard-kpi-heading">Situation actuelle</h2>
+        <div class="dashboard-kpi-pair">
+          <ui-stat-card label="En attente d’attribution" [icon]="icons.pending" [loading]="pulse()?.loading ?? true"
+            [value]="live?.pending ?? null" />
+          <ui-stat-card label="Incidents ouverts" [icon]="icons.incidents" [loading]="pulse()?.loading ?? true"
+            [value]="live?.openIncidents ?? null" />
+        </div>
+      </div>
     </section>
 
     @if (activity()?.error; as error) {

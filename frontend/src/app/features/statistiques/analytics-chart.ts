@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal, viewChild, type ElementRef } from '@angular/core';
-import { loadChart } from '../../shared/analytics/chart-library';
+import { chartTooltip, loadChart } from '../../shared/analytics/chart-library';
 import { formatNumber, type Row } from './analytics-data';
 
 @Component({
@@ -11,10 +11,16 @@ import { formatNumber, type Row } from './analytics-data';
     table { width: 100%; border-collapse: collapse; }
     td, th { padding: var(--space-2); text-align: start; border-bottom: 1px solid var(--color-border); }
     summary { cursor: pointer; }
+    .chart-key { display: flex; align-items: center; gap: var(--space-2); }
+    .chart-key::before { content: ""; width: var(--space-2); height: var(--space-2); border-radius: 2px; background: var(--color-primary); }
+    .chart-key.reference::before { background: var(--color-info); }
   `],
   template: `
     @if (current().length || reference().length) {
-      <p class="ui-caption">Période sélectionnée @if (reference().length) { · Référence }</p>
+      <div class="ui-cluster ui-caption">
+        <span class="chart-key">Période sélectionnée</span>
+        @if (reference().length) { <span class="chart-key reference">Référence</span> }
+      </div>
       <div class="plot"><canvas #canvas aria-hidden="true"></canvas></div>
       @if (error()) { <p class="ui-caption">Graphique indisponible. Le tableau reste consultable.</p> }
       <details [open]="error()">
@@ -68,7 +74,8 @@ export class AnalyticsChart {
                 borderRadius: 3, maxBarThickness: 24 };
             }) },
             options: { animation: false, responsive: true, maintainAspectRatio: false, color: color('--color-text-secondary'),
-              scales: { x: { ticks: { maxTicksLimit: 9, maxRotation: 0 }, grid: { display: false } },
+              plugins: { tooltip: chartTooltip(color) },
+              scales: { x: { ticks: { maxTicksLimit: 6, maxRotation: 0 }, grid: { display: false } },
                 y: { beginAtZero: true, grid: { color: color('--color-border') } } } },
           });
           this.error.set(false);

@@ -13,7 +13,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium',
   chromiumSandbox: process.env.CHROMIUM_NO_SANDBOX !== '1',
 });
-const widths = [2560, 1920, 1440, 1366, 1280, 1024, 768, 430, 390, 360, 320];
+const widths = [2560, 1920, 1440, 1366, 1280, 1024, 768, 430, 390, 375, 360, 320];
 const routes = [
   ['dashboard', 'Tableau de bord'], ['commandes', 'Commandes'], ['commandes/nouvelle', 'Nouvelle commande'],
   ['suivi', 'Suivi des livraisons'], ['livreurs', 'Livreurs'], ['clients', 'Clients'], ['incidents', 'Incidents'],

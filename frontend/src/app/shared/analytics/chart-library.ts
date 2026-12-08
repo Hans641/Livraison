@@ -4,3 +4,14 @@ export const loadChart = () => chartLibrary ??= import('chart.js').then(library 
     library.DoughnutController, library.ArcElement, library.Tooltip);
   return library.Chart;
 });
+
+export function chartTooltip(token: (name: string) => string) {
+  return {
+    backgroundColor: token('--color-surface'),
+    titleColor: token('--color-text-primary'),
+    bodyColor: token('--color-text-primary'),
+    borderColor: token('--color-border'),
+    borderWidth: 1,
+    padding: 10,
+  };
+}

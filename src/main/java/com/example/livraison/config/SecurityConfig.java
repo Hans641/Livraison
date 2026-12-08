@@ -3,6 +3,7 @@ package com.example.livraison.config;
 import com.example.livraison.security.ApiSecurityErrors;
 import com.example.livraison.security.ApiLoginFormFilter;
 import com.example.livraison.security.CustomUserDetailsService;
+import com.example.livraison.security.LoginAttemptFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,10 +18,13 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+
+import java.time.Clock;
 
 import static com.example.livraison.security.AccessPolicy.MANAGEMENT;
 import static com.example.livraison.security.AccessPolicy.OPERATIONS;
@@ -44,8 +48,14 @@ public class SecurityConfig {
     }
 
     @Bean
+    LoginAttemptFilter.Limiter loginLimiter() {
+        return new LoginAttemptFilter.Limiter(Clock.systemUTC());
+    }
+
+    @Bean
     @Order(1)
     SecurityFilterChain apiFilterChain(HttpSecurity http, DaoAuthenticationProvider provider,
+                                       LoginAttemptFilter.Limiter limiter,
                                        @Value("${server.servlet.session.cookie.secure:false}") boolean secureCookies)
             throws Exception {
         var csrfCookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -62,6 +72,7 @@ public class SecurityConfig {
                         .sessionFixation(fixation -> fixation.changeSessionId()))
                 .requestCache(cache -> cache.disable())
                 .addFilterBefore(new ApiLoginFormFilter(), UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new LoginAttemptFilter("/api/auth/login", true, limiter), ApiLoginFormFilter.class)
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, failure) ->
                                 ApiSecurityErrors.SESSION_REQUIRED.write(response))
@@ -91,7 +102,10 @@ public class SecurityConfig {
                         .hasAnyRole(MANAGEMENT)
                         .anyRequest().denyAll())
                 .formLogin(form -> form.loginProcessingUrl("/api/auth/login")
-                        .successHandler((request, response, authentication) -> response.setStatus(SC_NO_CONTENT))
+                        .successHandler((request, response, authentication) -> {
+                            LoginAttemptFilter.authenticated(request);
+                            response.setStatus(SC_NO_CONTENT);
+                        })
                         .failureHandler((request, response, failure) ->
                                 (failure instanceof InternalAuthenticationServiceException
                                         ? ApiSecurityErrors.AUTH_UNAVAILABLE : ApiSecurityErrors.INVALID_CREDENTIALS)
@@ -103,8 +117,12 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    SecurityFilterChain webFilterChain(HttpSecurity http, DaoAuthenticationProvider provider) throws Exception {
+    SecurityFilterChain webFilterChain(HttpSecurity http, DaoAuthenticationProvider provider, LoginAttemptFilter.Limiter limiter) throws Exception {
+        var loginSuccess = new SavedRequestAwareAuthenticationSuccessHandler();
+        loginSuccess.setDefaultTargetUrl("/dashboard");
+        loginSuccess.setAlwaysUseDefaultTargetUrl(true);
         http.authenticationProvider(provider)
+                .addFilterBefore(new LoginAttemptFilter("/login", false, limiter), UsernamePasswordAuthenticationFilter.class)
                 .headers(headers -> headers.referrerPolicy(policy -> policy.policy(ReferrerPolicy.NO_REFERRER)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/app", "/app/**", "/css/**", "/js/**", "/webjars/**", "/login")
@@ -120,7 +138,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/commandes", "/livreurs", "/livreurs/{id}",
                                 "/livreurs/{id}/supprimer", "/incidents/{id}/resoudre").hasAnyRole(MANAGEMENT)
                         .anyRequest().denyAll())
-                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/dashboard", true).permitAll())
+                .formLogin(form -> form.loginPage("/login")
+                        .successHandler((request, response, authentication) -> {
+                            LoginAttemptFilter.authenticated(request);
+                            loginSuccess.onAuthenticationSuccess(request, response, authentication);
+                        }).permitAll())
                 .logout(logout -> logout.deleteCookies("JSESSIONID", "XSRF-TOKEN")
                         .logoutSuccessUrl("/login?logout"));
         return http.build();

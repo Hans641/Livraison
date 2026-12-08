@@ -35,6 +35,7 @@ application-secrets.properties
 .env
 .env.*
 !.env.example
+!.env.demo.example
 
 # ===== Divers =====
 *.class

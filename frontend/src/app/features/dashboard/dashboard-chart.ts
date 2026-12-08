@@ -3,7 +3,7 @@ import type { ActivityDay, DashboardActivity } from './dashboard-data';
 import { orderBadges } from '../../shared/components/ui/status-badge/status-badge';
 import { formatDate, orderStatuses } from '../commandes/order-view';
 
-import { loadChart } from '../../shared/analytics/chart-library';
+import { chartTooltip, loadChart } from '../../shared/analytics/chart-library';
 
 @Component({
   selector: 'app-dashboard-chart',
@@ -96,6 +96,7 @@ export class DashboardChart {
           const options = {
             responsive: true, maintainAspectRatio: false, animation: false as const,
             color: token('--color-text-secondary'),
+            plugins: { tooltip: chartTooltip(token) },
             font: { family: view.getComputedStyle(canvas).fontFamily },
           };
           chart = status ? new ChartEngine(canvas, {

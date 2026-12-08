@@ -20,9 +20,17 @@ public interface LivreurRepository extends JpaRepository<Livreur, Long>, JpaSpec
     @Query("select l from Livreur l where l.id = :id")
     java.util.Optional<Livreur> findForUpdate(Long id);
 
+    String NO_SCHEDULE_CONFLICT = """
+            not exists (select c.id from Commande c where c.livreur.id = l.id
+                and c.statut in :active and c.datePrevue = :scheduled)
+            """;
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select l from Livreur l where l.statut = :status and l.capaciteMaximale >= :weight order by l.id")
-    List<Livreur> findEligibleForUpdate(StatutLivreur status, double weight);
+    @Query("""
+            select l from Livreur l where l.statut = :available and l.capaciteMaximale >= :weight and
+            """ + NO_SCHEDULE_CONFLICT + " order by l.id")
+    List<Livreur> findEligibleForUpdate(StatutLivreur available, double weight,
+                                        List<StatutCommande> active, LocalDateTime scheduled);
 
     interface StatusCount {
         StatutLivreur getStatus();
@@ -36,9 +44,8 @@ public interface LivreurRepository extends JpaRepository<Livreur, Long>, JpaSpec
             select l from Livreur l
             where l.statut = :available and l.capaciteMaximale >= :weight
             and (:name = '' or locate(lower(:name), lower(l.nom)) > 0)
-            and not exists (select c.id from Commande c where c.livreur.id = l.id
-                and c.statut in :active and c.datePrevue = :scheduled)
-            """)
+            and
+            """ + NO_SCHEDULE_CONFLICT)
     Page<Livreur> findCandidates(StatutLivreur available, double weight, String name,
                                  List<StatutCommande> active, LocalDateTime scheduled, Pageable page);
 

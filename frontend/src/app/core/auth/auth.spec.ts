@@ -104,6 +104,18 @@ describe('sessions Angular', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('propage le quota de connexion sans nouvelle tentative ni redirection', async () => {
+    const result = expect(firstValueFrom(auth.login(profile.username, 'synthétique')))
+      .rejects.toMatchObject({ status: 429, code: 'LOGIN_THROTTLED' });
+    http.expectOne('/api/auth/csrf').flush(null);
+    http.expectOne('/api/auth/login').flush({ code: 'LOGIN_THROTTLED' }, {
+      status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '30' },
+    });
+    await result;
+    http.expectNone('/api/auth/login');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('préserve l’identité lors d’une indisponibilité réseau', async () => {
     await authenticate();
     const lost = firstValueFrom(auth.restore());

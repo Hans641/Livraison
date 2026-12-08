@@ -186,16 +186,16 @@ public class CommandeServiceImpl implements CommandeService {
         if (livreur.getCapaciteMaximale() < commande.getPoids()) {
             throw new BusinessException("Le livreur n'a pas la capacite suffisante pour cette commande");
         }
-        List<Commande> enCours = commandeRepository.findByLivreurIdAndStatutIn(livreur.getId(), STATUTS_ACTIFS_LIVREUR);
-        boolean conflit = enCours.stream().anyMatch(c -> c.getDatePrevue().equals(commande.getDatePrevue()));
-        if (conflit) {
+        if (commandeRepository.existsByLivreurIdAndStatutInAndDatePrevue(
+                livreur.getId(), STATUTS_ACTIFS_LIVREUR, commande.getDatePrevue())) {
             throw new BusinessException("Le livreur a deja une livraison prevue au meme horaire");
         }
     }
 
     private java.util.Optional<Livreur> trouverMeilleurLivreur(Commande commande) {
         // L’ordre des verrous est commun à toutes les attributions automatiques.
-        var eligible = livreurRepository.findEligibleForUpdate(StatutLivreur.DISPONIBLE, commande.getPoids());
+        var eligible = livreurRepository.findEligibleForUpdate(StatutLivreur.DISPONIBLE, commande.getPoids(),
+                STATUTS_ACTIFS_LIVREUR, commande.getDatePrevue());
         if (eligible.isEmpty()) return java.util.Optional.empty();
         var ids = eligible.stream().map(Livreur::getId).toList();
         var loads = commandeRepository.activeCounts(ids, STATUTS_ACTIFS_LIVREUR).stream()

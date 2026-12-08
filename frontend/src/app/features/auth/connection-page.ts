@@ -65,6 +65,7 @@ export class ConnectionPage {
     if (error instanceof ApiError) {
       if (error.code === 'INVALID_CREDENTIALS' || error.status === 401) return 'Identifiant ou mot de passe incorrect.';
       if (error.code === 'CSRF_REJECTED') return 'La vérification de sécurité a échoué. Soumettez de nouveau le formulaire.';
+      if (error.status === 429) return 'Trop de tentatives de connexion. Réessayez dans quelques instants.';
       if (error.status === 0) return 'Connexion au serveur indisponible. Réessayez dans quelques instants.';
     }
     return 'La connexion n’a pas pu être confirmée. Réessayez dans quelques instants.';

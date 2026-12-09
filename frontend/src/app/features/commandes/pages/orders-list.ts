@@ -66,6 +66,7 @@ export class OrdersList {
 
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly filterForm = new FormGroup({
+    delayed: new FormControl(false, { nonNullable: true }),
     status: new FormControl<OrderStatus | ''>('', { nonNullable: true }),
     priority: new FormControl<OrderPriority | ''>('', { nonNullable: true }),
     plannedFrom: new FormControl('', { nonNullable: true }),
@@ -75,7 +76,7 @@ export class OrdersList {
   protected readonly invalidReference = signal(false);
   protected readonly filterCount = computed(() => {
     const query = this.query();
-    return [query.status, query.priority, query.plannedFrom, query.plannedTo].filter(Boolean).length;
+    return [query.delayed, query.status, query.priority, query.plannedFrom, query.plannedTo].filter(Boolean).length;
   });
   protected readonly statuses = orderStatuses;
   protected readonly priorities = orderPriorities;
@@ -98,7 +99,7 @@ export class OrdersList {
     { key: 'client', label: 'Client', value: row => row.nomClient },
     { key: 'destination', label: 'Destination', template: this.deliveryCell() },
     { key: 'livreur', label: 'Livreur', value: row => row.nomLivreur ?? 'Non attribué' },
-    { key: 'datePrevue', label: 'Livraison prévue', sortable: true, value: row => formatDate(row.datePrevue) },
+    { key: 'datePrevue', label: 'Livraison prévue', sortable: true, value: row => formatDate(row.datePrevue, this.query().delayed) },
     ...(this.tracking ? [
       { key: 'priorite', label: 'Priorité', value: (row: Order) => priorities[row.priorite] },
       { key: 'dateAssignation', label: 'Attribution', value: (row: Order) => formatDate(row.dateAssignation, true) },
@@ -132,21 +133,21 @@ export class OrdersList {
   protected refresh(): void { this.refreshes.next(this.refreshes.value + 1); }
 
   protected openFilters(): void {
-    const { status, priority, plannedFrom, plannedTo } = this.query();
+    const { delayed, status, priority, plannedFrom, plannedTo } = this.query();
     this.filterForm.setValue({
-      status: status ?? '', priority: priority ?? '', plannedFrom: plannedFrom ?? '', plannedTo: plannedTo ?? '',
+      delayed: delayed ?? false, status: status ?? '', priority: priority ?? '', plannedFrom: plannedFrom ?? '', plannedTo: plannedTo ?? '',
     });
     this.invalidPeriod.set(false);
     this.filters()?.open();
   }
 
   protected applyFilters(): void {
-    const { status, priority, plannedFrom, plannedTo } = this.filterForm.getRawValue();
+    const { delayed, status, priority, plannedFrom, plannedTo } = this.filterForm.getRawValue();
     if (plannedFrom && plannedTo && plannedFrom > plannedTo) {
       this.invalidPeriod.set(true);
       return;
     }
-    this.update({ status: status || undefined, priority: priority || undefined,
+    this.update({ delayed: delayed || undefined, status: status || undefined, priority: priority || undefined,
       plannedFrom: plannedFrom || undefined, plannedTo: plannedTo || undefined, page: 0 });
     this.filters()?.close();
   }
@@ -154,7 +155,7 @@ export class OrdersList {
   protected resetFilters(): void {
     this.search.setValue('', { emitEvent: false });
     this.invalidReference.set(false);
-    this.update({ reference: undefined, status: undefined, priority: undefined,
+    this.update({ delayed: undefined, reference: undefined, status: undefined, priority: undefined,
       plannedFrom: undefined, plannedTo: undefined, page: 0 });
     this.filters()?.close();
   }

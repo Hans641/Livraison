@@ -5,7 +5,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
-@Profile("angular-ui & !legacy-ui")
+@Profile("angular-ui")
 public class AngularController {
 
     @GetMapping({

@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @ActiveProfiles("angular-ui")
@@ -65,7 +66,7 @@ class LivraisonApplicationTests {
     @Test
     void spaForwardsDirectRoutesOnly() throws Exception {
         mvc.perform(get("/app/commandes/nouvelle")).andExpect(forwardedUrl("/app/index.html"));
-        mvc.perform(get("/commandes/nouvelle")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/commandes/nouvelle")).andExpect(redirectedUrl("/app/connexion"));
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
                 "test-user", null, AuthorityUtils.createAuthorityList("ROLE_USER")));
@@ -76,8 +77,13 @@ class LivraisonApplicationTests {
                 .andExpect(forwardedUrl("/app/index.html"));
         mvc.perform(get("/app/commandes/42/modifier").session(session))
                 .andExpect(forwardedUrl("/app/index.html"));
-        for (String path : new String[]{"/commandes", "/api/orders", "/app/missing.js", "/app/missing"}) {
-            mvc.perform(get(path).session(session)).andExpect(result -> assertNull(result.getResponse().getForwardedUrl(), path));
+        for (String path : new String[]{"/commandes", "/api/orders"}) {
+            mvc.perform(get(path).session(session)).andExpect(status().isForbidden())
+                    .andExpect(result -> assertNull(result.getResponse().getForwardedUrl(), path));
+        }
+        for (String path : new String[]{"/app/missing.js", "/app/missing"}) {
+            mvc.perform(get(path)).andExpect(status().isNotFound())
+                    .andExpect(result -> assertNull(result.getResponse().getForwardedUrl(), path));
         }
     }
 }

@@ -71,6 +71,28 @@
         </article>
       }
     </div>
+    <section class="ui-stack" aria-labelledby="historical-distance-title">
+      <div>
+        <h3 class="ui-section-title" id="historical-distance-title">Indicateurs kilométriques historiques</h3>
+        <p class="ui-caption">Commandes livrées, filtrées par date de création. La période de comparaison s’applique aux indicateurs ci-dessus.</p>
+      </div>
+      @if (historicalState()?.loading) {
+        <ui-skeleton />
+      } @else if (historicalState()?.error) {
+        <ui-alert tone="warning" title="Indicateurs kilométriques indisponibles">
+          <button uiButton variant="outline" (click)="retry()">Réessayer</button>
+        </ui-alert>
+      } @else {
+        <div class="analytics-metrics">
+          @for (metric of historicalMetrics(); track metric.label) {
+            <article class="surface analytics-panel analytics-metric">
+              <h4 class="ui-section-title">{{ metric.label }}</h4>
+              <p class="analytics-value">{{ formatHistorical(metric.value, metric.decimals) }} @if (metric.value !== null) { <span>{{ metric.unit }}</span> }</p>
+            </article>
+          }
+        </div>
+      }
+    </section>
     <section class="surface analytics-panel ui-stack">
       <h3 class="ui-section-title">{{ section().series }}</h3>
       <app-analytics-chart [current]="data.series" [reference]="data.referenceSeries" />

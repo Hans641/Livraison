@@ -32,6 +32,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
@@ -73,6 +74,7 @@ public class CommandeRestController {
             @RequestParam(required = false) PrioriteCommande priority,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate plannedFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate plannedTo,
+            @RequestParam(defaultValue = "false") boolean delayed,
             @PageableDefault(size = 10, sort = {"datePrevue", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         boolean financials = AccessPolicy.canReadFinancials();
         if (pageable.getPageSize() > 100 || pageable.getPageNumber() > 100_000) {
@@ -85,7 +87,7 @@ public class CommandeRestController {
         }
         if (sort.getOrderFor("id") == null) sort = sort.and(Sort.by(Sort.Direction.DESC, "id"));
         var stablePage = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
-        return orderQueries.list(status, zone, reference, priority, plannedFrom, plannedTo, stablePage);
+        return orderQueries.list(status, zone, reference, priority, plannedFrom, plannedTo, delayed ? LocalDateTime.now() : null, stablePage);
     }
 
     @GetMapping("/summary")

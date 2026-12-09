@@ -17,6 +17,7 @@ export const pageSizes = [10, 20, 50] as const;
 export type OrderSortKey = 'datePrevue' | 'numero' | 'statut' | 'prix';
 
 export interface OrdersQuery {
+  delayed?: true;
   reference?: string;
   status?: OrderStatus;
   priority?: OrderPriority;
@@ -53,6 +54,7 @@ export function parseOrdersQuery(params: ParamMap, financials: boolean): OrdersQ
   const sort = params.get('sort');
   const acceptedSort = validSort(sort, financials);
   return {
+    ...(params.get("delayed") === "true" ? { delayed: true } as const : {}),
     reference: reference && isReference(reference) ? reference : undefined,
     status,
     priority,
@@ -67,6 +69,7 @@ export function parseOrdersQuery(params: ParamMap, financials: boolean): OrdersQ
 
 export function listParams(query: OrdersQuery): Record<string, string | number | undefined> {
   return {
+    ...(query.delayed ? { delayed: "true" } : {}),
     reference: query.reference, status: query.status, priority: query.priority,
     plannedFrom: query.plannedFrom, plannedTo: query.plannedTo,
     page: query.page || undefined, size: query.size === defaults.size ? undefined : query.size,

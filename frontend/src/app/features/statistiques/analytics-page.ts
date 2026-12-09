@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs';
+import { of, switchMap } from 'rxjs';
 import { PageHeading } from '../../shared/components/page-heading/page-heading';
 import { extendedPeriods } from '../../shared/analytics/periods';
 import { Button } from '../../shared/components/ui/button/button';
@@ -15,7 +15,7 @@ import { incidentLabels } from '../incidents/incident-view';
 import { loadOrderData } from '../commandes/order-loading';
 import { AnalyticsChart } from './analytics-chart';
 import { AnalyticsApi } from './analytics-api';
-import { formatNumber, rangeDays, sections, variation, type AnalyticsReport, type Filters, type Metric, type Row, type Section } from './analytics-data';
+import { distanceMetrics, formatHistoricalMetric, formatNumber, rangeDays, sections, variation, type AnalyticsReport, type Filters, type Metric, type Row, type Section } from './analytics-data';
 
 @Component({
   imports: [PageHeading, Button, Alert, Skeleton, FormField, NativeControl, ReactiveFormsModule, RouterLink, AnalyticsChart],
@@ -57,6 +57,14 @@ export class AnalyticsPage {
     driver: new FormControl<number | null>(null),
   });
   protected readonly state = toSignal(toObservable(this.query).pipe(switchMap(filters => loadOrderData(this.api.report(filters)))));
+  protected readonly historicalState = toSignal(toObservable(this.state).pipe(
+    switchMap(state => state?.data ? loadOrderData(this.api.historicalDistances(state.data)) : of(undefined)),
+  ));
+  protected readonly historicalMetrics = computed(() => {
+    const data = this.historicalState()?.data;
+    return data ? distanceMetrics(data) : [];
+  });
+  protected readonly formatHistorical = formatHistoricalMetric;
   protected readonly section = computed(() => sections.find(item => item.id === this.query().section) ?? sections[0]);
   protected readonly heatmap = computed(() => new Map(this.state()?.data?.heatmap.map(row => [row.label, row.value])));
   protected readonly heatMax = computed(() => Math.max(1, ...[...this.heatmap().values()].map(value => value ?? 0)));

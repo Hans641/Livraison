@@ -18,7 +18,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import jakarta.servlet.DispatcherType;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
@@ -72,7 +73,7 @@ public class SecurityConfig {
                         .sessionFixation(fixation -> fixation.changeSessionId()))
                 .requestCache(cache -> cache.disable())
                 .addFilterBefore(new ApiLoginFormFilter(), UsernamePasswordAuthenticationFilter.class)
-                .addFilterAfter(new LoginAttemptFilter("/api/auth/login", true, limiter), ApiLoginFormFilter.class)
+                .addFilterAfter(new LoginAttemptFilter(limiter), ApiLoginFormFilter.class)
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, failure) ->
                                 ApiSecurityErrors.SESSION_REQUIRED.write(response))
@@ -117,34 +118,25 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    SecurityFilterChain webFilterChain(HttpSecurity http, DaoAuthenticationProvider provider, LoginAttemptFilter.Limiter limiter) throws Exception {
-        var loginSuccess = new SavedRequestAwareAuthenticationSuccessHandler();
-        loginSuccess.setDefaultTargetUrl("/dashboard");
-        loginSuccess.setAlwaysUseDefaultTargetUrl(true);
-        http.authenticationProvider(provider)
-                .addFilterBefore(new LoginAttemptFilter("/login", false, limiter), UsernamePasswordAuthenticationFilter.class)
-                .headers(headers -> headers.referrerPolicy(policy -> policy.policy(ReferrerPolicy.NO_REFERRER)))
+    SecurityFilterChain webFilterChain(HttpSecurity http) throws Exception {
+        var loginEntry = new LoginUrlAuthenticationEntryPoint("/app/connexion");
+        http.headers(headers -> headers.referrerPolicy(policy -> policy.policy(ReferrerPolicy.NO_REFERRER)))
+                .requestCache(cache -> cache.disable())
+                .logout(logout -> logout.disable())
+                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, failure) -> {
+                    if (HttpMethod.GET.matches(request.getMethod())) loginEntry.commence(request, response, failure);
+                    else response.setStatus(403);
+                }))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/app", "/app/**", "/css/**", "/js/**", "/webjars/**", "/login")
-                        .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/dashboard").authenticated()
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/login", "/app", "/app/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/app", "/app/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/dashboard").authenticated()
                         .requestMatchers(HttpMethod.GET, "/commandes/nouvelle", "/livreurs/**", "/statistiques")
                         .hasAnyRole(MANAGEMENT)
                         .requestMatchers(HttpMethod.GET, "/commandes", "/commandes/{id}", "/incidents")
                         .hasAnyRole(OPERATIONS)
-                        .requestMatchers(HttpMethod.POST, "/commandes/{id}/assigner", "/commandes/{id}/pickup",
-                                "/commandes/{id}/transit", "/commandes/{id}/livrer", "/commandes/{id}/annuler",
-                                "/commandes/{id}/incident").hasAnyRole(OPERATIONS)
-                        .requestMatchers(HttpMethod.POST, "/commandes", "/livreurs", "/livreurs/{id}",
-                                "/livreurs/{id}/supprimer", "/incidents/{id}/resoudre").hasAnyRole(MANAGEMENT)
-                        .anyRequest().denyAll())
-                .formLogin(form -> form.loginPage("/login")
-                        .successHandler((request, response, authentication) -> {
-                            LoginAttemptFilter.authenticated(request);
-                            loginSuccess.onAuthenticationSuccess(request, response, authentication);
-                        }).permitAll())
-                .logout(logout -> logout.deleteCookies("JSESSIONID", "XSRF-TOKEN")
-                        .logoutSuccessUrl("/login?logout"));
+                        .anyRequest().denyAll());
         return http.build();
     }
 }

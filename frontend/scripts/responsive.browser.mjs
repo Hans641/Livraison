@@ -73,7 +73,14 @@ try {
     if (await table.count()) await page.waitForFunction(() => !document.querySelector('main ui-data-table table[aria-busy="true"]'));
     for (const width of widths) {
       await page.setViewportSize({ width, height: width <= 768 ? 820 : 900 });
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await page.evaluate(() => new Promise(resolve => {
+        // Headless Chromium peut suspendre les frames pendant les changements de fenêtre.
+        const fallback = setTimeout(resolve, 100);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          clearTimeout(fallback);
+          resolve();
+        }));
+      }));
       await reflow(page, route + ' à ' + width);
     }
     await page.setViewportSize({ width: 667, height: 375 });

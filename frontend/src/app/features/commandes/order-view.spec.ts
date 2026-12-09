@@ -6,7 +6,7 @@ import { defaults, listParams, listRequest, parseOrdersQuery, statusPresentation
 describe('Paramètres et statuts des commandes', () => {
   it('conserve les filtres combinés et transmet le tri et la page au serveur', () => {
     const params = {
-      reference: 'EXP-2030', status: 'CREEE', priority: 'URGENTE',
+      delayed: 'true', reference: 'EXP-2030', status: 'CREEE', priority: 'URGENTE',
       plannedFrom: '2030-01-01', plannedTo: '2030-01-31', page: '2', size: '20',
       sort: 'numero', direction: 'asc',
     };
@@ -14,7 +14,7 @@ describe('Paramètres et statuts des commandes', () => {
 
     expect(listParams(query)).toEqual({ ...params, page: 2, size: 20 });
     expect(listRequest(query)).toMatchObject({
-      reference: 'EXP-2030', status: 'CREEE', priority: 'URGENTE',
+      delayed: true, reference: 'EXP-2030', status: 'CREEE', priority: 'URGENTE',
       plannedFrom: '2030-01-01', plannedTo: '2030-01-31',
       page: 2, size: 20, sort: ['numero,asc'],
     });

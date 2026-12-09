@@ -54,3 +54,27 @@ export function variation(metric: Metric, comparable: boolean): string {
 export function rangeDays(range: Range): number {
   return (Date.parse(range.to) - Date.parse(range.from)) / 86_400_000 + 1;
 }
+
+export interface HistoricalDistanceStats {
+  nombreLivraisons: number;
+  distanceTotaleParcourue: number | null;
+  chiffreAffaires: number | null;
+}
+
+export function distanceMetrics(stats: HistoricalDistanceStats) {
+  const total = stats.distanceTotaleParcourue;
+  const average = total == null ? null : stats.nombreLivraisons > 0 ? total / stats.nombreLivraisons : 0;
+  const revenue = total == null ? null : total === 0 ? 0 : stats.chiffreAffaires == null ? null : stats.chiffreAffaires / total;
+  return [
+    { label: 'Distance totale', value: total, decimals: 0, unit: 'km' },
+    { label: 'Distance moyenne', value: average, decimals: 1, unit: 'km' },
+    { label: 'Revenu par kilomètre', value: revenue, decimals: 0, unit: 'Ar/km' },
+  ];
+}
+
+export function formatHistoricalMetric(value: number | null, decimals: number): string {
+  const precision = { minimumFractionDigits: decimals, maximumFractionDigits: decimals, roundingMode: 'halfEven' };
+  return value != null && Number.isFinite(value)
+    ? new Intl.NumberFormat('fr-FR', precision).format(value)
+    : '—';
+}

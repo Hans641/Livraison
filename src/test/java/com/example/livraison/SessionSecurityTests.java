@@ -46,9 +46,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
-@ActiveProfiles({"legacy-ui", "production"})
+@ActiveProfiles({"angular-ui", "production"})
 @Transactional
 class SessionSecurityTests {
+    @org.springframework.test.context.bean.override.convention.TestBean(methodName = "fixedLoginLimiter")
+    private com.example.livraison.security.LoginAttemptFilter.Limiter loginLimiter;
+
+    static com.example.livraison.security.LoginAttemptFilter.Limiter fixedLoginLimiter() {
+        return new com.example.livraison.security.LoginAttemptFilter.Limiter(
+                java.time.Clock.fixed(java.time.Instant.parse("2024-06-01T12:00:00Z"), java.time.ZoneOffset.UTC));
+    }
+
     @MockitoBean
     private DataInitializer dataInitializer;
 
@@ -71,7 +79,7 @@ class SessionSecurityTests {
     }
 
     @Test
-    void apiAndLegacyShareLoginQuotaWhileCsrfRemainsRequired() throws Exception {
+    void apiLoginQuotaRemainsActiveAndLegacyPostIsDenied() throws Exception {
         var token = csrf();
         String username = UUID.randomUUID().toString();
         for (int attempt = 0; attempt < 10; attempt++) {
@@ -85,25 +93,29 @@ class SessionSecurityTests {
         }
         mvc.perform(post("/login").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
                         .formField("username", username.toUpperCase(java.util.Locale.ROOT)).formField("password", password))
-                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+                .andExpect(status().isForbidden()).andExpect(header().doesNotExist("Location"));
         mvc.perform(post("/api/auth/login").cookie(token).header("X-XSRF-TOKEN", token.getValue())
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .formField("username", username).formField("password", password))
-                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("LOGIN_THROTTLED"));
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.code").value("LOGIN_THROTTLED"));
         mvc.perform(post("/api/auth/login").formField("username", username))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void apiAnonymeEtInterfaceHistoriqueRestentProtegees() throws Exception {
+    void apiAnonymeEtRedirectionsHistoriquesRestentProtegees() throws Exception {
         for (String path : new String[]{"/api/auth/me", "/api/orders/summary", "/api/orders", "/api/orders/1/tracking", "/api/clients/1",
                 "/api/deliverers/1", "/api/incidents", "/api/statistics/revenue"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_REQUIRED"));
         }
         for (String path : new String[]{"/dashboard", "/statistiques", "/commandes/1", "/incidents"}) {
-            mvc.perform(get(path)).andExpect(redirectedUrl("/login"));
+            mvc.perform(get(path)).andExpect(redirectedUrl("/app/connexion"));
         }
-        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(content().string(not(containsString("data-fill-pass"))));
+        mvc.perform(get("/login")).andExpect(redirectedUrl("/app/connexion"));
+        mvc.perform(get("/")).andExpect(redirectedUrl("/app/"));
+        mvc.perform(get("/api/not-a-route")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_REQUIRED"));
     }
 
     @Test
@@ -171,8 +183,10 @@ class SessionSecurityTests {
             mvc.perform(get(path).session(session)).andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         }
-        mvc.perform(get("/dashboard").session(session)).andExpect(view().name("dashboard-limited"))
-                .andExpect(model().attributeDoesNotExist("stats", "commandesRecentes"));
+        mvc.perform(get("/dashboard").session(session)).andExpect(redirectedUrl("/app/dashboard"));
+        mvc.perform(get("/api/dashboard/pulse").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/not-a-route").session(session)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         mvc.perform(get("/commandes/" + id).session(session)).andExpect(status().isForbidden());
     }
 
@@ -185,10 +199,11 @@ class SessionSecurityTests {
                 .andExpect(jsonPath("$.prix").doesNotExist());
         mvc.perform(get("/api/orders").session(session).param("sort", "prix,asc")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/statistics/revenue").session(session)).andExpect(status().isForbidden());
-        mvc.perform(get("/commandes/" + order.getId()).session(session)).andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("123456"))));
-        mvc.perform(get("/commandes").session(session)).andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("123456"))));
+        mvc.perform(get("/commandes/" + order.getId()).session(session))
+                .andExpect(redirectedUrl("/app/commandes/" + order.getId()));
+        mvc.perform(get("/commandes").session(session)).andExpect(redirectedUrl("/app/commandes"));
+        mvc.perform(get("/api/orders").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].prix").value(org.hamcrest.Matchers.nullValue()));
         var token = csrf();
         mvc.perform(post("/api/orders").session(session).cookie(token).header("X-XSRF-TOKEN", token.getValue()))
                 .andExpect(status().isForbidden());
@@ -828,6 +843,84 @@ class SessionSecurityTests {
                         .header("X-XSRF-TOKEN", token.getValue()).contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("username", account(role).getUsername()).param("password", password))
                 .andExpect(status().isNoContent()).andReturn().getRequest().getSession(false);
+    }
+
+    @Autowired private com.example.livraison.service.OrderQueryService orderQueries;
+
+    @Test
+    void delayedPageMatchesHistoricalPopulationAndDashboardCount() throws Exception {
+        var cutoff = LocalDateTime.of(2024, 6, 1, 12, 0);
+        for (var status : StatutCommande.values()) {
+            var order = sampleOrder();
+            order.setStatut(status);
+            order.setDatePrevue(cutoff.minusMinutes(1));
+            orders.saveAndFlush(order);
+        }
+        var exact = sampleOrder();
+        exact.setDatePrevue(cutoff);
+        orders.saveAndFlush(exact);
+        assertEquals(4, orderQueries.list(null, null, null, null, null, null, cutoff,
+                org.springframework.data.domain.PageRequest.of(0, 2)).getTotalElements());
+        var future = sampleOrder();
+        future.setDatePrevue(LocalDateTime.now().plusDays(2));
+        orders.saveAndFlush(future);
+
+        for (var role : Role.values()) {
+            var session = login(role);
+            var list = mvc.perform(get("/api/orders").param("delayed", "true").param("size", "2").session(session));
+            var old = mvc.perform(get("/api/orders/delayed").session(session));
+            if (role == Role.USER) {
+                list.andExpect(status().isForbidden());
+                old.andExpect(status().isForbidden());
+            } else {
+                list.andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(5))
+                        .andExpect(jsonPath("$.content.length()").value(2));
+                if (role == Role.OPERATOR) list.andExpect(jsonPath("$.content[0].prix").value(org.hamcrest.Matchers.nullValue()));
+                old.andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5));
+                mvc.perform(get("/api/dashboard/pulse").session(session))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.delayed").value(5));
+                mvc.perform(get("/api/orders").param("delayed", "true").param("size", "2")
+                                .param("page", "2").session(session))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
+                mvc.perform(get("/api/orders").param("delayed", "true").param("status", "RETOURNEE").session(session))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+            }
+        }
+    }
+
+    @Test
+    void historicalMileageUsesCreatedRangeAndManagementPermissions() throws Exception {
+        var day = java.time.LocalDate.of(2024, 7, 1);
+        for (double distance : new double[]{12.5, 0.0, 8.0}) {
+            var order = sampleOrder();
+            order.setStatut(StatutCommande.LIVREE);
+            order.setDistance(distance);
+            order.setPrix(100.0);
+            order.setDateCreation(day.atTime(23, 59, 59));
+            order.setDateLivraisonEffective(day.plusDays(3).atStartOfDay());
+            orders.saveAndFlush(order);
+        }
+        var excluded = sampleOrder();
+        excluded.setStatut(StatutCommande.RETOURNEE);
+        excluded.setDateCreation(day.atStartOfDay());
+        orders.saveAndFlush(excluded);
+        for (var role : Role.values()) {
+            var session = login(role);
+            var response = mvc.perform(get("/api/statistics/deliveries")
+                    .param("debut", day.toString()).param("fin", day.toString()).param("zone", "Test").session(session));
+            if (role == Role.ADMIN || role == Role.MANAGER) {
+                response.andExpect(status().isOk()).andExpect(jsonPath("$.nombreLivraisons").value(3))
+                        .andExpect(jsonPath("$.distanceTotaleParcourue").value(20.5))
+                        .andExpect(jsonPath("$.chiffreAffaires").value(300.0));
+                mvc.perform(get("/statistiques?debut=" + day + "&fin=" + day + "&zone=Test").session(session))
+                        .andExpect(redirectedUrl("/app/statistiques?debut=" + day + "&fin=" + day + "&zone=Test"));
+                mvc.perform(get("/api/statistics/deliveries").param("debut", day.plusDays(3).toString())
+                                .param("fin", day.plusDays(3).toString()).session(session))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.distanceTotaleParcourue").value(0));
+            } else {
+                response.andExpect(status().isForbidden()).andExpect(jsonPath("$.chiffreAffaires").doesNotHaveJsonPath());
+            }
+        }
     }
 
     private Commande sampleOrder() {

@@ -18,12 +18,10 @@ import java.util.Map;
 public final class LoginAttemptFilter extends OncePerRequestFilter {
     private static final String RESERVATION = LoginAttemptFilter.class.getName() + ".reservation";
     private final RequestMatcher login;
-    private final boolean api;
     private final Limiter limiter;
 
-    public LoginAttemptFilter(String path, boolean api, Limiter limiter) {
-        this.login = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, path);
-        this.api = api;
+    public LoginAttemptFilter(Limiter limiter) {
+        this.login = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login");
         this.limiter = limiter;
     }
 
@@ -42,13 +40,7 @@ public final class LoginAttemptFilter extends OncePerRequestFilter {
             return;
         }
         response.setHeader("Retry-After", Long.toString(admission.retryAfter()));
-        if (api) {
-            ApiSecurityErrors.LOGIN_THROTTLED.write(response);
-        } else {
-            response.setStatus(429);
-            response.setContentType("text/plain;charset=UTF-8");
-            response.getWriter().write("Trop de tentatives de connexion. Réessayez dans quelques instants.");
-        }
+        ApiSecurityErrors.LOGIN_THROTTLED.write(response);
     }
 
     public static void authenticated(HttpServletRequest request) {

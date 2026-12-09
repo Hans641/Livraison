@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -31,6 +32,11 @@ public class OrderQueryService {
 
     public Page<CommandeResponse> list(StatutCommande status, String zone, String reference, PrioriteCommande priority,
                                        LocalDate plannedFrom, LocalDate plannedTo, Pageable pageable) {
+        return list(status, zone, reference, priority, plannedFrom, plannedTo, null, pageable);
+    }
+
+    public Page<CommandeResponse> list(StatutCommande status, String zone, String reference, PrioriteCommande priority,
+                                       LocalDate plannedFrom, LocalDate plannedTo, LocalDateTime delayedBefore, Pageable pageable) {
         if (reference != null && !reference.matches("[A-Za-z0-9-]{1,64}")) {
             throw new InvalidOperationException("La référence accepte jusqu’à 64 lettres, chiffres ou tirets.");
         }
@@ -46,6 +52,10 @@ public class OrderQueryService {
                 root.fetch("livreur", JoinType.LEFT);
             }
             var filters = new ArrayList<Predicate>();
+            if (delayedBefore != null) {
+                filters.add(root.get("statut").in(StatutCommande.A_SUIVRE));
+                filters.add(cb.lessThan(root.get("datePrevue"), delayedBefore));
+            }
             if (status != null) filters.add(cb.equal(root.get("statut"), status));
             if (zone != null && !zone.isBlank()) {
                 filters.add(cb.equal(cb.lower(root.get("zone")), zone.toLowerCase(Locale.ROOT)));

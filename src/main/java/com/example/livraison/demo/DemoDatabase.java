@@ -20,7 +20,7 @@ class DemoDatabase {
 
     @Bean(destroyMethod = "close")
     HikariDataSource demoDataSource(Environment environment) throws SQLException {
-        if (environment.matchesProfiles("production", "demo-data", "legacy-ui")) {
+        if (environment.matchesProfiles("production", "demo-data")) {
             throw new IllegalStateException("Le profil demo exige une exécution locale et exclusive des autres profils de données.");
         }
         var config = new HikariConfig();

@@ -92,7 +92,8 @@
         @if (live; as snapshot) {
           <dl class="dashboard-mini">
             <div><dt>Commandes en cours</dt><dd>{{ snapshot.moving }}</dd></div>
-            <div><dt>En retard</dt><dd [class.dashboard-warning]="snapshot.delayed > 0">{{ snapshot.delayed }}</dd></div>
+            <div><dt><a class="dashboard-link" routerLink="/commandes" [queryParams]="{ delayed: true }">Voir les commandes en retard</a></dt>
+              <dd [class.dashboard-warning]="snapshot.delayed > 0">{{ snapshot.delayed }}</dd></div>
             <div><dt><a routerLink="/clients" class="dashboard-link">Clients</a></dt><dd>{{ snapshot.clients }}</dd></div>
           </dl>
           @if (snapshot.pending > 0 && snapshot.couriers.available === 0) { <p class="dashboard-warning">Aucun livreur disponible pour les commandes en attente.</p> }

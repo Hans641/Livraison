@@ -47,6 +47,7 @@ try {
     if (!canvas?.width) return false;
     return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(value => value > 0);
   });
+  await main.getByRole('heading', { name: 'Revenu par kilomètre' }).waitFor();
   await capture(page, 'statistiques-desktop');
   await main.getByText('Consulter les valeurs').focus();
   await page.keyboard.press('Enter');
@@ -75,6 +76,38 @@ try {
   await main.getByLabel('Fin', { exact: true }).fill('2000-01-04');
   await main.getByRole('button', { name: 'Appliquer' }).click();
   await main.getByText('Aucune activité sur les périodes sélectionnées.').waitFor();
+  const historical = main.getByRole('region', { name: 'Indicateurs kilométriques historiques' });
+  await historical.getByText('0 Ar/km', { exact: true }).waitFor();
+  const historicalUrl = '**/api/statistics/deliveries?*';
+  await page.route(historicalUrl, route => route.fulfill({ status: 500, json: {} }), { times: 1 });
+  await main.getByRole('button', { name: 'Réinitialiser' }).click();
+  await historical.getByText('Indicateurs kilométriques indisponibles', { exact: true }).waitFor();
+  await historical.getByRole('button', { name: 'Réessayer' }).click();
+  await historical.getByRole('heading', { name: 'Distance moyenne' }).waitFor();
+  const delayedResponse = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const completed = Promise.withResolvers();
+  await page.route(url => url.pathname === '/api/statistics/deliveries' && url.searchParams.get('debut') === '2000-01-01',
+    async route => {
+      started.resolve();
+      await delayedResponse.promise;
+      await route.fulfill({ json: { nombreLivraisons: 1, distanceTotaleParcourue: 998765, chiffreAffaires: 998765 } })
+        .catch(() => { /* L’annulation peut déjà avoir fermé la requête. */ });
+      completed.resolve();
+    }, { times: 1 });
+  await main.getByLabel('Période', { exact: true }).selectOption('custom');
+  await main.getByLabel('Début', { exact: true }).fill('2000-01-01');
+  await main.getByLabel('Fin', { exact: true }).fill('2000-01-04');
+  await main.getByRole('button', { name: 'Appliquer' }).click();
+  await started.promise;
+  await main.getByRole('button', { name: 'Réinitialiser' }).click();
+  await historical.getByRole('heading', { name: 'Distance moyenne' }).waitFor();
+  const currentMileage = await historical.innerText();
+  delayedResponse.resolve();
+  await completed.promise;
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  assert.equal(await historical.innerText(), currentMileage);
+
   await nav.getByRole('button', { name: 'Rapports' }).click();
   await main.getByLabel('Rapport', { exact: true }).selectOption('finance');
   await main.getByRole('heading', { name: 'Rapport · Finances', exact: true }).waitFor();

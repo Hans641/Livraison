@@ -10,14 +10,13 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 /**
  * Gestion centralisee des exceptions pour l'API REST.
- * L'interface Thymeleaf gere ses propres messages via les controllers web
- * (redirection avec attributs flash), mais reutilise les memes exceptions metier.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -25,6 +24,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex, HttpServletRequest req) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, null);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleMissingResource(HttpServletRequest req) {
+        return build(HttpStatus.NOT_FOUND, "Ressource introuvable.", req, null);
     }
 
     @ExceptionHandler(BusinessException.class)

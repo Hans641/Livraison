@@ -85,7 +85,43 @@ try {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
   })).violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))), []);
 
-  const month = response(page, 'activity');
+  const delayed = main.getByRole('link', { name: 'Voir les commandes en retard' });
+  const dashboardPulse = await (await page.request.get(new URL('/api/dashboard/pulse', base).href)).json();
+  const pageResponse = page.waitForResponse(item => new URL(item.url()).searchParams.get('delayed') === 'true'
+    && new URL(item.url()).pathname === '/api/orders');
+  await delayed.focus();
+  await page.keyboard.press('Enter');
+  const delayedOrders = await (await pageResponse).json();
+  assert.equal(delayedOrders.totalElements, dashboardPulse.delayed);
+  assert.ok(dashboardPulse.delayed > 10);
+  await main.getByRole('heading', { name: 'Commandes en retard', exact: true }).waitFor();
+  await main.getByRole('link', { name: delayedOrders.content[0].numero, exact: true }).click();
+  await main.getByRole('heading', { name: delayedOrders.content[0].numero, exact: true }).waitFor();
+  await page.reload();
+  await main.getByRole('link', { name: 'Retour aux commandes' }).click();
+  assert.equal(new URL(page.url()).searchParams.get('delayed'), 'true');
+  await main.getByRole('heading', { name: 'Commandes en retard', exact: true }).waitFor();
+  const nextDelayed = page.waitForResponse(item => {
+    const url = new URL(item.url());
+    return url.pathname === '/api/orders' && url.searchParams.get('delayed') === 'true'
+      && url.searchParams.get('page') === '1';
+  });
+  await main.getByRole('button', { name: 'Page suivante' }).click();
+  assert.equal((await (await nextDelayed).json()).totalElements, dashboardPulse.delayed);
+  const filterUrl = url => url.pathname === '/api/orders' && url.searchParams.get('delayed') === 'true';
+  await page.route(filterUrl, route => route.abort(), { times: 1 });
+  await main.getByRole('button', { name: 'Actualiser' }).click();
+  await main.getByRole('button', { name: 'Réessayer' }).click();
+  await main.getByRole('button', { name: 'Page précédente' }).waitFor();
+  await page.goto(new URL('/app/commandes?delayed=true&reference=INTROUVABLE-161', base).href);
+  await main.getByText('Aucune commande en retard pour ces critères', { exact: true }).waitFor();
+  await page.goto(new URL('/app/dashboard', base).href);
+  await drawn(page);
+
+  const month = page.waitForResponse(item => {
+    const url = new URL(item.url());
+    return url.pathname === '/api/dashboard/activity' && url.searchParams.get('period') === 'days30' && item.ok();
+  });
   await period.selectOption('days30');
   assert.equal(new URL((await month).url()).searchParams.get('period'), 'days30');
   await drawn(page);

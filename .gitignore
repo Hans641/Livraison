@@ -40,3 +40,9 @@ application-secrets.properties
 # ===== Divers =====
 *.class
 HELP.md
+
+# ===== Sauvegardes et fichiers temporaires locaux =====
+/backups/
+*.sql.gz
+*.dump
+*.tmp

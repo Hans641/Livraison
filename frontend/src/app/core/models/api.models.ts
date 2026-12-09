@@ -168,6 +168,7 @@ export interface OrderSummary {
 }
 
 export interface OrderListRequest extends PageQuery {
+  delayed?: boolean;
   reference?: string;
   status?: OrderStatus;
   zone?: string;

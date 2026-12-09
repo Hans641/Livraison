@@ -90,6 +90,23 @@ class DemoGeneratorTests {
         assertEquals(100, firstSample.size());
         assertEquals(firstSample, sample(reference, passwords));
         assertEquals(0, orders.count());
+        transactions.executeWithoutResult(transaction -> {
+            var manual = generator.generate(DemoVolume.MANUEL, 153L, reference, "recette", () -> passwords);
+            assertEquals(150L, manual.clients());
+            assertEquals(30L, manual.couriers());
+            assertEquals(1200L, manual.orders());
+            assertEquals(45L, manual.incidents());
+            assertEquals(990L, manual.proofs());
+            assertEquals(96L, manual.statuses().get(StatutCommande.CREEE));
+            assertEquals(36L, manual.statuses().get(StatutCommande.RETOURNEE));
+            assertEquals(Role.ADMIN, users.findByUsername("recette-admin").orElseThrow().getRole());
+            assertEquals(145.0, orders.findByNumero("DEMO-00020").orElseThrow().getPoids());
+            var scheduled = orders.findByNumero("DEMO-00021").orElseThrow().getDatePrevue();
+            assertEquals(scheduled, orders.findByNumero("DEMO-00024").orElseThrow().getDatePrevue());
+            assertFalse(generator.generate(DemoVolume.MANUEL, 153L, reference, "recette",
+                    () -> { throw new AssertionError("Relance en lecture seule attendue"); }).generated());
+            transaction.setRollbackOnly();
+        });
         var result = generator.generate(DemoVolume.STANDARD, 153L, reference, () -> passwords);
         assertTrue(result.generated());
         assertEquals(150L, result.clients());

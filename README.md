@@ -40,7 +40,7 @@ Le JAR embarque le build Angular et sert l’interface sur `http://localhost:808
 
 ## Démonstration et tests
 
-La [procédure de démonstration](MIGRATION_STEP_15_3.md) utilise le catalogue distinct `livraison_demo`, un compte SQL dédié et [.env.demo.example](.env.demo.example). Activer la génération explicitement sur ce catalogue. Les volumes PETIT et STANDARD ont été vérifiés en environnement isolé. Le mode PERFORMANCE reste à qualifier.
+Le [guide de recette manuelle](DEMO_TEST_GUIDE.md) décrit les comptes, les scénarios et le volume MANUEL de la démonstration. La [procédure des volumes historiques](MIGRATION_STEP_15_3.md) utilise le catalogue distinct `livraison_demo`, un compte SQL dédié et [.env.demo.example](.env.demo.example). Activer la génération explicitement sur ce catalogue. Les volumes PETIT et STANDARD ont été vérifiés en environnement isolé. Le mode PERFORMANCE reste à qualifier.
 
 ```sh
 (cd frontend && npm test)

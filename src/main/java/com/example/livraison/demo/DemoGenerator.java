@@ -43,6 +43,10 @@ class DemoGenerator {
     private static final String FIRST_REFERENCE = "DEMO-00001";
     private static final List<String> ZONES = List.of("Antananarivo", "Antsirabe", "Toamasina", "Mahajanga",
             "Fianarantsoa", "Toliara", "Moramanga", "Ambositra");
+    private static final List<String> MANUAL_ZONES = List.of("Analakely", "Ankorondrano", "Ivandry", "Andraharo",
+            "Ambohijatovo", "Itaosy", "Tanjombato", "Ivato", "Antsirabe", "Toamasina", "Mahajanga", "Fianarantsoa");
+    private static final List<String> MANUAL_CUSTOMERS = List.of("Foyer Soavina", "Étal Tsiry", "Atelier Vanga",
+            "Maison Hasina", "Boutique Volana", "Comptoir Ravaka");
     private static final int[] MONTH_WEIGHTS = {7, 6, 8, 7, 8, 6, 7, 7, 9, 10, 12, 15};
     private static final List<StatutCommande> ACTIVE = List.of(StatutCommande.ASSIGNEE,
             StatutCommande.PRISE_EN_CHARGE, StatutCommande.EN_TRANSIT);
@@ -61,8 +65,17 @@ class DemoGenerator {
 
     @Transactional
     public Result generate(DemoVolume volume, long seed, LocalDate reference, Supplier<Map<Role, String>> credentials) {
+        return generate(volume, seed, reference, "demo", credentials);
+    }
+
+    @Transactional
+    public Result generate(DemoVolume volume, long seed, LocalDate reference, String accountPrefix,
+                           Supplier<Map<Role, String>> credentials) {
+        if (!accountPrefix.matches("[a-z][a-z0-9-]{0,39}")) {
+            throw new IllegalArgumentException("Préfixe de compte de démonstration invalide.");
+        }
         if (orders.findByNumero(FIRST_REFERENCE).isPresent()
-                && List.of(Role.values()).stream().allMatch(role -> users.findByUsername(username(role))
+                && List.of(Role.values()).stream().allMatch(role -> users.findByUsername(username(accountPrefix, role))
                         .filter(user -> user.getRole() == role).isPresent())) {
             return result(false);
         }
@@ -83,16 +96,20 @@ class DemoGenerator {
         // Les noms uniques sont écrits en premier. Une course entre deux générations
         // échoue sur l'unicité avant l'insertion des données métier et annule la transaction.
         for (Role role : Role.values()) {
-            users.save(Utilisateur.builder().username(username(role)).role(role)
+            users.save(Utilisateur.builder().username(username(accountPrefix, role)).role(role)
                     .password(encoder.encode(passwords.get(role))).build());
         }
         users.flush();
 
+        boolean manual = volume == DemoVolume.MANUEL;
+        var zones = manual ? MANUAL_ZONES : ZONES;
         var random = new Random(seed);
         var customerData = new ArrayList<Client>();
         for (int i = 0; i < volume.clients; i++) {
-            String zone = ZONES.get(i % ZONES.size());
-            customerData.add(clients.save(Client.builder().nom("Client Démo %04d".formatted(i + 1))
+            String zone = zones.get(i % zones.size());
+            customerData.add(clients.save(Client.builder().nom(manual
+                            ? "Démo · %s %04d".formatted(MANUAL_CUSTOMERS.get(i % MANUAL_CUSTOMERS.size()), i + 1)
+                            : "Client Démo %04d".formatted(i + 1))
                     .telephone("00001%05d".formatted(i + 1)).email("client-demo-%04d@example.com".formatted(i + 1))
                     .adresseParDefaut("Site fictif %04d · %s".formatted(i + 1, zone)).build()));
         }
@@ -106,14 +123,14 @@ class DemoGenerator {
             var status = i < activeCount ? StatutLivreur.EN_LIVRAISON : i >= volume.couriers - 2
                     ? (i % 2 == 0 ? StatutLivreur.PAUSE : StatutLivreur.INDISPONIBLE) : StatutLivreur.DISPONIBLE;
             courierData.add(couriers.save(Livreur.builder().nom("Coursier Démo %03d".formatted(i + 1))
-                    .telephone("00002%05d".formatted(i + 1)).zoneActivite(ZONES.get(i % ZONES.size()))
+                    .telephone("00002%05d".formatted(i + 1)).zoneActivite(zones.get(i % zones.size()))
                     .vehicule(vehicles.get(vehicle)).capaciteMaximale(capacities.get(vehicle)).statut(status).build()));
         }
 
         var statuses = new ArrayList<StatutCommande>(volume.orders);
         for (int i = 0; i < activeCount; i++) statuses.add(ACTIVE.get(i % ACTIVE.size()));
-        statuses.addAll(Collections.nCopies(volume.orders / 10, StatutCommande.CREEE));
-        statuses.addAll(Collections.nCopies(volume.orders / 20, StatutCommande.RETOURNEE));
+        statuses.addAll(Collections.nCopies(manual ? 96 : volume.orders / 10, StatutCommande.CREEE));
+        statuses.addAll(Collections.nCopies(manual ? 36 : volume.orders / 20, StatutCommande.RETOURNEE));
         statuses.addAll(Collections.nCopies(volume.orders / 20, StatutCommande.ANNULEE));
         statuses.addAll(Collections.nCopies(volume.orders - statuses.size(), StatutCommande.LIVREE));
 
@@ -126,9 +143,9 @@ class DemoGenerator {
             boolean active = ACTIVE.contains(status);
             boolean assigned = active || status == StatutCommande.LIVREE || status == StatutCommande.RETOURNEE;
             var courier = active ? courierData.get(activeIndex++)
-                    : assigned ? selectHistoricalCourier(courierData, random, schedules) : null;
-            var client = selectClient(customerData, random, active || status == StatutCommande.CREEE);
-            var order = createOrder(i, random, cutoff, status, courier, client, schedules);
+                    : assigned ? selectHistoricalCourier(courierData, random, schedules, manual ? 75 : 145) : null;
+            var client = selectClient(customerData, random, active || status == StatutCommande.CREEE, manual);
+            var order = createOrder(i, random, cutoff, status, courier, client, schedules, zones, manual);
             if (status == StatutCommande.LIVREE) {
                 proofs.save(PreuveLivraison.builder().commande(order).dateHeure(order.getDateLivraisonEffective())
                         .nomReceptionnaire("Accueil démonstration").codeConfirmation("DEM%06d".formatted(i + 1)).build());
@@ -147,23 +164,49 @@ class DemoGenerator {
     }
 
     private Commande createOrder(int i, Random random, LocalDateTime cutoff, StatutCommande status, Livreur courier,
-                                 Client client, Map<Long, Set<LocalDate>> schedules) {
+                                 Client client, Map<Long, Set<LocalDate>> schedules, List<String> zones, boolean manual) {
         boolean live = ACTIVE.contains(status) || status == StatutCommande.CREEE;
-        String zone = courier != null && random.nextInt(5) != 0 ? courier.getZoneActivite() : ZONES.get(random.nextInt(ZONES.size()));
+        String zone = courier != null && random.nextInt(5) != 0 ? courier.getZoneActivite() : zones.get(random.nextInt(zones.size()));
         double weight = 0.5 + random.nextInt(courier == null ? 160 : courier.getCapaciteMaximale().intValue() * 4) / 4.0;
         if (courier != null) weight = Math.min(weight, courier.getCapaciteMaximale());
         // Certaines commandes en attente dépassent la capacité de la flotte de démonstration.
         if (status == StatutCommande.CREEE && i % 31 == 0) weight = 145;
         double distance = client.getAdresseParDefaut().endsWith(zone) ? 2 + random.nextInt(25) : 36 + random.nextInt(840);
+        if (manual) {
+            // Références 19–24 réservées à la recette manuelle.
+            if (status == StatutCommande.CREEE && i >= 18 && i <= 23) {
+                weight = switch (i) {
+                    case 19 -> 145;
+                    case 21 -> 30;
+                    default -> 2;
+                };
+            }
+            String origin = zones.stream().filter(client.getAdresseParDefaut()::endsWith).findFirst().orElseThrow();
+            int originIndex = zones.indexOf(origin);
+            int targetIndex = zones.indexOf(zone);
+            if (originIndex < 8 && targetIndex < 8) {
+                distance = 2 + 2 * Math.abs(originIndex - targetIndex) + random.nextInt(5);
+            } else {
+                var radial = List.of(0, 0, 0, 0, 0, 0, 0, 0, 170, 350, 565, 410);
+                distance = origin.equals(zone) ? 3 + random.nextInt(18)
+                        : radial.get(originIndex) + radial.get(targetIndex) + random.nextInt(21) - 10;
+            }
+        }
         double volume = Math.round(weight * (2 + random.nextInt(5))) / 100.0;
         int priorityDraw = random.nextInt(10);
         var priority = priorityDraw < 7 ? PrioriteCommande.NORMALE
                 : priorityDraw < 9 ? PrioriteCommande.URGENTE : PrioriteCommande.TRES_URGENTE;
         long routeHours = distance < 30 ? 7 : 30;
         var created = live ? cutoff.minusDays(1 + random.nextInt(6)).plusHours(7 + random.nextInt(10))
-                : reserveHistoricalTime(cutoff.toLocalDate(), random, courier, schedules);
+                : reserveHistoricalTime(cutoff.toLocalDate(), random, courier, schedules, manual ? 6 : 12);
         var planned = live ? cutoff.plusDays(random.nextInt(6) - 1).plusHours(8 + random.nextInt(10))
                 : created.plusHours(routeHours);
+        if (manual && status == StatutCommande.CREEE) {
+            if (i % 3 == 0) created = cutoff;
+            if (i >= 18 && i <= 23) planned = i == 22 ? cutoff.minusDays(1).plusHours(20)
+                    : cutoff.plusDays(2).plusHours(10);
+            if (i == 22) created = cutoff.minusDays(2).plusHours(8);
+        }
         if (planned.isBefore(created.plusHours(4))) planned = created.plusHours(4);
         var dispatch = courier == null ? null : created.plusHours(1);
         var pickup = dispatch == null || status == StatutCommande.ASSIGNEE ? null : dispatch.plusHours(1);
@@ -178,9 +221,9 @@ class DemoGenerator {
     }
 
     private LocalDateTime reserveHistoricalTime(LocalDate reference, Random random, Livreur courier,
-                                                 Map<Long, Set<LocalDate>> schedules) {
+                                                 Map<Long, Set<LocalDate>> schedules, int months) {
         var occupied = courier == null ? null : schedules.computeIfAbsent(courier.getId(), id -> new HashSet<>());
-        var start = reference.minusMonths(12).plusDays(1);
+        var start = reference.minusMonths(months).plusDays(1);
         var last = reference.minusDays(8);
         int slots = (int) ((last.toEpochDay() - start.toEpochDay()) / 2 + 1);
         // Entre deux créneaux, l'écart minimal est de 38 h. Il couvre le trajet
@@ -194,14 +237,14 @@ class DemoGenerator {
         }
     }
 
-    private Client selectClient(List<Client> customers, Random random, boolean recent) {
-        int population = recent ? customers.size() : customers.size() * 9 / 10;
+    private Client selectClient(List<Client> customers, Random random, boolean recent, boolean manual) {
+        int population = recent ? customers.size() - (manual ? 10 : 0) : customers.size() * 9 / 10 - (manual ? 10 : 0);
         return customers.get(random.nextInt(random.nextInt(10) < 6 ? population / 4 : population));
     }
 
-    private Livreur selectHistoricalCourier(List<Livreur> staff, Random random, Map<Long, Set<LocalDate>> schedules) {
+    private Livreur selectHistoricalCourier(List<Livreur> staff, Random random, Map<Long, Set<LocalDate>> schedules, int limit) {
         // Le plafond garde des créneaux libres même au volume PERFORMANCE.
-        var eligible = staff.stream().filter(courier -> schedules.getOrDefault(courier.getId(), Set.of()).size() < 145).toList();
+        var eligible = staff.stream().filter(courier -> schedules.getOrDefault(courier.getId(), Set.of()).size() < limit).toList();
         if (eligible.isEmpty()) throw new IllegalStateException("La capacité historique du jeu de démonstration est atteinte.");
         int candidates = random.nextInt(10) < 6 ? Math.max(1, eligible.size() / 2) : eligible.size();
         return eligible.get(random.nextInt(candidates));
@@ -222,7 +265,11 @@ class DemoGenerator {
                 .resolution(resolved || index % 4 == 0 ? "Dossier de démonstration traité" : null).build());
     }
 
-    static String username(Role role) { return "demo-" + role.name().toLowerCase(Locale.ROOT); }
+    static String username(Role role) { return username("demo", role); }
+
+    private static String username(String prefix, Role role) {
+        return prefix + "-" + role.name().toLowerCase(Locale.ROOT);
+    }
 
     private Result result(boolean generated) {
         var counts = new EnumMap<StatutCommande, Long>(StatutCommande.class);

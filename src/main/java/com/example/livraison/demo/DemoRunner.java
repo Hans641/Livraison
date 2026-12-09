@@ -34,7 +34,8 @@ class DemoRunner implements CommandLineRunner {
         long seed = environment.getProperty("livraison.demo.seed", Long.class, 153L);
         var reference = LocalDate.parse(environment.getProperty("livraison.demo.reference",
                 LocalDate.now(ZoneId.of("Indian/Antananarivo")).toString()));
-        var result = generator.generate(volume, seed, reference, () -> {
+        var accountPrefix = environment.getProperty("livraison.demo.username-prefix", "demo");
+        var result = generator.generate(volume, seed, reference, accountPrefix, () -> {
             var passwords = new EnumMap<Role, String>(Role.class);
             for (Role role : Role.values()) {
                 passwords.put(role, environment.getRequiredProperty("LIVRAISON_DEMO_PASSWORD_" + role.name()));
